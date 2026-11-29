@@ -25,7 +25,8 @@ function page(title: string, body: string, status = 200, extraHeaders?: Headers)
   headers.set("cache-control", "no-store")
   headers.set("x-frame-options", "DENY")
   headers.set("content-security-policy", "frame-ancestors 'none'")
-  headers.set("referrer-policy", "no-referrer")
+  // `same-origin`, not `no-referrer`: with no-referrer, browsers send `Origin: null` on the consent form POST.
+  headers.set("referrer-policy", "same-origin")
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#f7f4ef"><title>${esc(title)} · Pebble &amp; Co.</title><link rel="stylesheet" href="${esc(appCss)}"><link rel="icon" href="/favicon.ico"></head><body>
 <header class="border-b border-line"><div class="mx-auto flex h-16 max-w-[1280px] items-center px-5 sm:px-8"><a href="/" class="font-display text-2xl tracking-tight whitespace-nowrap">Pebble <span class="text-clay">&amp;</span> Co.</a></div></header>
@@ -139,8 +140,13 @@ ${warn}
 
 async function decide(request: Request, oauth: OAuthHelpers, userId: string, userName: string): Promise<Response> {
   // Same-origin only (the consent handle is also bound to this browser by a cookie).
+  // Prefer Sec-Fetch-Site (set by every current browser); fall back to Origin for older clients.
+  const site = request.headers.get("sec-fetch-site")
   const origin = request.headers.get("origin")
-  if (origin && origin !== new URL(request.url).origin) return errorPage("That request didn't come from the shop.", 403)
+  const crossSite = site
+    ? site !== "same-origin"
+    : !!origin && origin !== "null" && origin !== new URL(request.url).origin
+  if (crossSite) return errorPage("That request didn't come from the shop.", 403)
 
   const form = await request.formData()
   const handle = String(form.get("handle") ?? "")
