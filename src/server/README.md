@@ -135,6 +135,10 @@ POST   /api/v1/orders/{number}/refund-request   {sku, reason}
 GET    /api/v1/wallet                    POST /api/v1/wallet/topup {amount, payment}
 GET|POST /api/v1/addresses               PATCH {isDefault:true} | DELETE /api/v1/addresses/{id}
 GET    /api/v1/payment-methods
+GET|POST /api/v1/payment-links           {address, shippingMethod, note?, callbackUrl?, callbackSecret?} -> 201
+GET    /api/v1/payment-links/{id}        POST /api/v1/payment-links/{id}/cancel
+GET    /api/v1/payment-links/{id}/wait?timeout=0..30   (long-poll; {...link, timedOut, order})
+GET    /api/v1/events?cursor&type&limit  (cursor absent = from the start, "now" = only new)
 GET    /api/v1/me
 POST   /api/v1/auth/signup | signin | verify-2fa | signout        (set/clear cookies)
 POST   /api/v1/me/2fa/setup | confirm | disable                    (session only)
@@ -146,4 +150,6 @@ Notes: `max_price` is in cents. 201 for creates (`cart/items`, `checkout`, `refu
 
 ## Data
 
-Schema: `src/db/schema.ts`; migrations in `drizzle/` (`pnpm db:generate`, applied locally by `pnpm db:migrate`, which `pnpm dev` runs via `predev`; `pnpm db:migrate:prod` hits the remote database, do not run it without asking). Stock: `stock_adjustments(sku, sold)`; availability is catalog stock minus sold. Tables: users, sessions, addresses, payment_methods, carts, cart_items, orders, order_items, wallets, wallet_transactions, api_keys, agent_limits, refund_requests, stock_adjustments.
+Schema: `src/db/schema.ts`; migrations in `drizzle/` (`pnpm db:generate`, applied locally by `pnpm db:migrate`, which `pnpm dev` runs via `predev`; `pnpm db:migrate:prod` hits the remote database, do not run it without asking). Stock: `stock_adjustments(sku, sold)`; availability is catalog stock minus sold. Tables: users, sessions, addresses, payment_methods, carts, cart_items, orders, order_items, wallets, wallet_transactions, api_keys, agent_limits, refund_requests, stock_adjustments, payment_links, shop_events, event_subscriptions.
+
+Payment links (`payment-links.ts`): `createPaymentLink(actor, input)`, `getPaymentLink`, `listPaymentLinks`, `cancelPaymentLink(actor, id)` (creator only), `declinePaymentLink(userId, id)` / `payPaymentLink(userId, id, payment)` (owner, web), `waitForPayment(userId, id, timeoutMs, signal)`. Events (`events.ts`): `recordEvent`, `readEvents`, `afterEvents(userId)` (webhook delivery via `waitUntil`); webhooks in `webhooks.ts`, pure signing / URL policy / cursors in `webhook-core.ts` (unit tests: `pnpm test`).

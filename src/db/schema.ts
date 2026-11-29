@@ -122,6 +122,8 @@ export const orders = sqliteTable(
     clientName: text("client_name"),
     shippingAddress: text("shipping_address", { mode: "json" }).notNull(),
     refundedTo: text("refunded_to"),
+    /** Set when the order was paid through a payment link an agent created. */
+    paymentLinkId: text("payment_link_id"),
     createdAt: ts("created_at"),
     updatedAt: ts("updated_at"),
   },
@@ -227,6 +229,94 @@ export const stockAdjustments = sqliteTable("stock_adjustments", {
   sku: text("sku").primaryKey(),
   sold: int("sold").notNull().default(0),
 })
+
+/** A request from an agent (or the web) asking the account owner to pay for a snapshot of a bag. */
+export const paymentLinks = sqliteTable(
+  "payment_links",
+  {
+    /** Public token: `pl_` + 24 URL-safe characters. */
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    /** web | api | mcp | webmcp */
+    createdVia: text("created_via").notNull(),
+    clientId: text("client_id"),
+    clientName: text("client_name"),
+    /** open | paid | declined | cancelled | expired */
+    status: text("status").notNull().default("open"),
+    lines: text("lines", { mode: "json" }).notNull(),
+    shippingAddress: text("shipping_address", { mode: "json" }).notNull(),
+    shippingMethod: text("shipping_method").notNull(),
+    subtotal: int("subtotal").notNull(),
+    shippingCost: int("shipping_cost").notNull(),
+    tax: int("tax").notNull(),
+    total: int("total").notNull(),
+    note: text("note"),
+    expiresAt: int("expires_at").notNull(),
+    orderId: text("order_id"),
+    orderNumber: text("order_number"),
+    createdAt: ts("created_at"),
+    updatedAt: ts("updated_at"),
+    resolvedAt: int("resolved_at"),
+    /** Set when the link was created as an MCP Tasks task (`io.modelcontextprotocol/tasks`). */
+    taskId: text("task_id"),
+    /** REST `callback_url`: signed (Standard Webhooks) POST when the link is resolved. */
+    callbackUrl: text("callback_url"),
+    callbackSecret: text("callback_secret"),
+  },
+  (t) => [
+    index("payment_links_user_idx").on(t.userId, t.createdAt),
+    uniqueIndex("payment_links_task_idx").on(t.taskId),
+  ]
+)
+
+/** Append-only per-user event log. `seq` is the cursor the Events protocol is served from. */
+export const shopEvents = sqliteTable(
+  "shop_events",
+  {
+    seq: int("seq").primaryKey({ autoIncrement: true }),
+    id: text("id").notNull(),
+    userId: text("user_id").notNull(),
+    type: text("type").notNull(),
+    subject: text("subject").notNull(),
+    data: text("data", { mode: "json" }).notNull(),
+    createdAt: ts("created_at"),
+  },
+  (t) => [uniqueIndex("shop_events_id_idx").on(t.id), index("shop_events_user_idx").on(t.userId, t.seq)]
+)
+
+/**
+ * MCP Events webhook subscriptions (`events/subscribe`). Keyed by (principal, url, name, arguments);
+ * `id` is derived from that key. `cursorSeq` is the delivery watermark in `shop_events.seq`.
+ */
+export const eventSubscriptions = sqliteTable(
+  "event_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    /** `<userId>:<clientId>`, the authenticated subject. */
+    principal: text("principal").notNull(),
+    name: text("name").notNull(),
+    /** Canonical JSON of the subscription arguments. */
+    arguments: text("arguments").notNull(),
+    url: text("url").notNull(),
+    secret: text("secret").notNull(),
+    /** The secret before the last rotation, still used to dual-sign until `previous_secret_until`. */
+    previousSecret: text("previous_secret"),
+    previousSecretUntil: int("previous_secret_until"),
+    cursorSeq: int("cursor_seq").notNull().default(0),
+    expiresAt: int("expires_at").notNull(),
+    verifiedAt: int("verified_at"),
+    active: int("active", { mode: "boolean" }).notNull().default(true),
+    lastDeliveryAt: int("last_delivery_at"),
+    lastError: text("last_error"),
+    failedSince: int("failed_since"),
+    /** Short lease so only one worker delivers for a subscription at a time. */
+    leaseUntil: int("lease_until"),
+    createdAt: ts("created_at"),
+    updatedAt: ts("updated_at"),
+  },
+  (t) => [index("event_subscriptions_user_idx").on(t.userId), index("event_subscriptions_principal_url_idx").on(t.principal, t.url)]
+)
 
 export type User = typeof users.$inferSelect
 export type Session = typeof sessions.$inferSelect

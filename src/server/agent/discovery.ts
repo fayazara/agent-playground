@@ -23,6 +23,7 @@ Every page has a Markdown version: send \`Accept: text/markdown\` or add \`.md\`
 - [MCP server, read-only](${origin}/mcp/public): no sign-in. search_products, get_product, list_categories, get_shipping_info.
 - [REST API](${origin}/openapi.json): OpenAPI 3.1 under ${origin}/api/v1. Authenticate with \`Authorization: Bearer pk_live_...\`; create a key under Account, Agents and API.
 - [API catalog](${origin}/.well-known/api-catalog): machine-readable index of the above.
+- Asking the owner to pay: when the wallet is short or an order is over an agent's limit, \`create_payment_link\` (MCP) or \`POST /api/v1/payment-links\` gives a ${origin}/pay/<id> link for the account owner; \`wait_for_payment\` or \`GET /api/v1/payment-links/<id>/wait\` returns the moment they pay. See the [full guide](${origin}/llms-full.txt#asking-the-owner-to-pay).
 
 ## Catalogue
 
@@ -62,7 +63,7 @@ export function llmsFullTxt(origin: string) {
 
 - Prices are US dollars. In structured results and the REST API they are integer cents.
 - Every account has a Pebble wallet. Agents pay only from the wallet; they cannot enter card numbers or top it up. The owner adds funds on the website.
-- The owner can set a per-order limit and a monthly limit for each connected agent, or pause it. An order over a limit is declined with a message naming the limit. If the wallet is short, the order is declined with the balance.
+- The owner can set a per-order limit and a monthly limit for each connected agent, or pause it. An order over a limit is declined with a message naming the limit. If the wallet is short, the order is declined with the balance. In both cases the agent can ask the owner to pay with a payment link (below).
 - Shipping: standard ${formatMoney(600)} (free from ${formatMoney(FREE_SHIPPING_THRESHOLD)}), express ${formatMoney(1800)}. Sales tax 8%.
 - Orders can be cancelled until they ship (the money returns to the wallet). After delivery, request a refund for an item within 30 days.
 
@@ -73,6 +74,20 @@ export function llmsFullTxt(origin: string) {
 3. \`get_checkout_quote\` for totals, \`get_wallet\` for the balance, \`list_addresses\` for a delivery address.
 4. \`checkout\` with an address and shipping method. The order appears in the account as placed through the agent's name.
 5. \`get_order\` to follow status: paid, processing, shipped, delivered.
+
+## Asking the owner to pay
+
+When the wallet balance is too low, or an order is over the agent's limit, the agent can hand the purchase to the account owner instead of failing. The errors for those cases say so.
+
+1. Fill the bag, then \`create_payment_link\` with an address and shipping method (REST: \`POST /api/v1/payment-links\` with \`{ "address": { "addressId": "..." }, "shippingMethod": "standard", "note": "..." }\`). The bag, address, shipping and totals are frozen into the link.
+2. Give the owner the returned URL (${origin}/pay/<id>). They must be signed in to the same account. They see the items, totals, your name and note, and pay with a card or their wallet, or decline. Your spending limits do not apply: the owner is paying. Links expire after 30 minutes.
+3. Find out what happened, in whichever way your client supports:
+   - **Long-poll** (works everywhere): \`wait_for_payment\` holds for up to 25 seconds (\`timeout_seconds\`, at most 30) and returns as soon as the link is paid, declined, cancelled or expired; when paid it includes the order. REST: \`GET /api/v1/payment-links/<id>/wait?timeout=25\`.
+   - **MCP Tasks** (\`io.modelcontextprotocol/tasks\`, revision 2026-07-28): declare the extension in the request's \`_meta["io.modelcontextprotocol/clientCapabilities"].extensions\` and \`create_payment_link\` returns a task (\`resultType: "task"\`). Poll \`tasks/get\`: working while open, completed with the order as the tool result, failed (JSON-RPC error -32001 declined, -32002 expired), or cancelled. \`tasks/cancel\` cancels the link.
+   - **MCP Events** (\`io.modelcontextprotocol/events\`, Beta): \`events/list\`, \`events/poll\` with a cursor, or \`events/subscribe\` for signed webhooks (Standard Webhooks; https only; the endpoint must echo a verification challenge). Event types: payment_link.created, payment_link.paid, payment_link.declined, payment_link.cancelled, payment_link.expired, order.created, order.status_changed. Push streams are not offered.
+   - **REST events**: \`GET /api/v1/events?cursor=...&type=payment_link.paid\` returns events oldest first with a cursor to resume from.
+   - **Webhook on the link** (REST only): pass \`callbackUrl\` (https) when creating the link to get one signed POST (Standard Webhooks headers; the \`callbackSecret\` is returned once) when it is resolved.
+4. \`cancel_payment_link\` withdraws a link you created that has not been paid.
 
 ## MCP tools
 

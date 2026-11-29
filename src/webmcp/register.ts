@@ -134,7 +134,7 @@ const handlers: Record<string, Handler> = {
 
     const wallet = await api("GET", "/api/v1/wallet?limit=1")
     if (wallet.balance < total) {
-      throw new ToolError(`The wallet balance (${usd(wallet.balance)}) doesn't cover this order (${usd(total)}). The customer can top it up in their account.`)
+      throw new ToolError(`The wallet balance (${usd(wallet.balance)}) doesn't cover this order (${usd(total)}). The customer can top it up in their account, or use create_payment_link to let them pay by card.`)
     }
 
     const where = [address.fullName, address.line1, address.city].filter(Boolean).join(", ")
@@ -166,6 +166,37 @@ const handlers: Record<string, Handler> = {
     await ctx.afterChange({ cartItemCount: 0 })
     if (typeof order?.url === "string" && order.url.startsWith("/")) ctx.navigate(order.url)
     return order
+  },
+
+  create_payment_link: async (i, _c, ctx) => {
+    needUser(ctx)
+    let address: any
+    if (i.address) address = { address: i.address }
+    else if (i.address_id) address = { addressId: i.address_id }
+    else {
+      const { items: addresses } = await api<{ items: any[] }>("GET", "/api/v1/addresses")
+      if (!addresses[0]) throw new ToolError("There's no delivery address on the account yet. Give an address, or add one in the account area.")
+      address = { addressId: addresses[0].id }
+    }
+    const link = await api("POST", "/api/v1/payment-links", { address, shippingMethod: i.shipping_method, note: i.note })
+    // The person is right here: take them to the payment page.
+    if (typeof link?.url === "string") ctx.navigate(new URL(link.url).pathname)
+    return { ...link, message: "The customer is now on the payment page. Call wait_for_payment to find out when they pay." }
+  },
+  get_payment_link: async (i, _c, ctx) => (needUser(ctx), api("GET", `/api/v1/payment-links/${encodeURIComponent(i.payment_link_id)}`)),
+  cancel_payment_link: async (i, _c, ctx) => (needUser(ctx), api("POST", `/api/v1/payment-links/${encodeURIComponent(i.payment_link_id)}/cancel`)),
+  wait_for_payment: async (i, client, ctx) => {
+    needUser(ctx)
+    const res = await fetch(`/api/v1/payment-links/${encodeURIComponent(i.payment_link_id)}/wait${qs({ timeout: i.timeout_seconds })}`, {
+      credentials: "include",
+      headers: { accept: "application/json", "X-Pebble-Via": "webmcp" },
+      signal: client?.signal,
+    }).catch(() => null)
+    if (!res) throw new ToolError("The shop could not be reached. Check the connection and try again.")
+    const data = (await res.json().catch(() => null)) as any
+    if (!res.ok) throw new ToolError(data?.error?.message ?? "Something went wrong. Please try again.")
+    if (data?.status === "paid") await ctx.afterChange()
+    return data
   },
 
   get_wallet: async (i, _c, ctx) => (needUser(ctx), api("GET", `/api/v1/wallet${qs({ limit: i.limit })}`)),
@@ -209,6 +240,7 @@ const handlers: Record<string, Handler> = {
     if (pathname.startsWith("/search")) return { ...base, page: "search", query: params.get("q") ?? "" }
     if (pathname.startsWith("/cart")) return { ...base, page: "cart", cart: await api("GET", "/api/v1/cart").catch(() => null) }
     if (pathname.startsWith("/checkout")) return { ...base, page: "checkout" }
+    if ((m = /^\/pay\/([^/]+)/.exec(pathname))) return { ...base, page: "payment_request", paymentLinkId: decodeURIComponent(m[1]!) }
     if (pathname.includes("/orders")) return { ...base, page: "orders" }
     if (pathname.startsWith("/account")) return { ...base, page: "account" }
     return { ...base, page: pathname.slice(1) || "home" }

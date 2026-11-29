@@ -33,6 +33,7 @@ import { Route as AccountWalletRouteImport } from './routes/account.wallet'
 import { Route as CCategoryRouteImport } from './routes/c.$category'
 import { Route as OrdersNumberRouteImport } from './routes/orders.$number'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
+import { Route as PayIdRouteImport } from './routes/pay.$id'
 import { Route as SigninIndexRouteImport } from './routes/signin.index'
 import { Route as Signin2faRouteImport } from './routes/signin.2fa'
 import { Route as ApiV1AddressesIndexRouteImport } from './routes/api/v1/addresses/index'
@@ -49,8 +50,10 @@ import { Route as ApiV1CartIndexRouteImport } from './routes/api/v1/cart/index'
 import { Route as ApiV1CategoriesIndexRouteImport } from './routes/api/v1/categories/index'
 import { Route as ApiV1CheckoutIndexRouteImport } from './routes/api/v1/checkout/index'
 import { Route as ApiV1CheckoutQuoteRouteImport } from './routes/api/v1/checkout/quote'
+import { Route as ApiV1EventsIndexRouteImport } from './routes/api/v1/events/index'
 import { Route as ApiV1MeIndexRouteImport } from './routes/api/v1/me/index'
 import { Route as ApiV1OrdersIndexRouteImport } from './routes/api/v1/orders/index'
+import { Route as ApiV1PaymentLinksIndexRouteImport } from './routes/api/v1/payment-links/index'
 import { Route as ApiV1PaymentMethodsIndexRouteImport } from './routes/api/v1/payment-methods/index'
 import { Route as ApiV1ProductsIndexRouteImport } from './routes/api/v1/products/index'
 import { Route as ApiV1ProductsSlugRouteImport } from './routes/api/v1/products/$slug'
@@ -64,6 +67,9 @@ import { Route as ApiV1Me2faSetupRouteImport } from './routes/api/v1/me/2fa/setu
 import { Route as ApiV1OrdersNumberIndexRouteImport } from './routes/api/v1/orders/$number/index'
 import { Route as ApiV1OrdersNumberCancelRouteImport } from './routes/api/v1/orders/$number/cancel'
 import { Route as ApiV1OrdersNumberRefundRequestRouteImport } from './routes/api/v1/orders/$number/refund-request'
+import { Route as ApiV1PaymentLinksIdIndexRouteImport } from './routes/api/v1/payment-links/$id/index'
+import { Route as ApiV1PaymentLinksIdCancelRouteImport } from './routes/api/v1/payment-links/$id/cancel'
+import { Route as ApiV1PaymentLinksIdWaitRouteImport } from './routes/api/v1/payment-links/$id/wait'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -185,6 +191,11 @@ const PSlugRoute = PSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PayIdRoute = PayIdRouteImport.update({
+  id: '/pay/$id',
+  path: '/pay/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SigninIndexRoute = SigninIndexRouteImport.update({
   id: '/signin/',
   path: '/signin/',
@@ -265,6 +276,11 @@ const ApiV1CheckoutQuoteRoute = ApiV1CheckoutQuoteRouteImport.update({
   path: '/api/v1/checkout/quote',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1EventsIndexRoute = ApiV1EventsIndexRouteImport.update({
+  id: '/api/v1/events/',
+  path: '/api/v1/events/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1MeIndexRoute = ApiV1MeIndexRouteImport.update({
   id: '/api/v1/me/',
   path: '/api/v1/me/',
@@ -273,6 +289,11 @@ const ApiV1MeIndexRoute = ApiV1MeIndexRouteImport.update({
 const ApiV1OrdersIndexRoute = ApiV1OrdersIndexRouteImport.update({
   id: '/api/v1/orders/',
   path: '/api/v1/orders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1PaymentLinksIndexRoute = ApiV1PaymentLinksIndexRouteImport.update({
+  id: '/api/v1/payment-links/',
+  path: '/api/v1/payment-links/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1PaymentMethodsIndexRoute =
@@ -342,6 +363,23 @@ const ApiV1OrdersNumberRefundRequestRoute =
     path: '/api/v1/orders/$number/refund-request',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1PaymentLinksIdIndexRoute =
+  ApiV1PaymentLinksIdIndexRouteImport.update({
+    id: '/api/v1/payment-links/$id/',
+    path: '/api/v1/payment-links/$id/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1PaymentLinksIdCancelRoute =
+  ApiV1PaymentLinksIdCancelRouteImport.update({
+    id: '/api/v1/payment-links/$id/cancel',
+    path: '/api/v1/payment-links/$id/cancel',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1PaymentLinksIdWaitRoute = ApiV1PaymentLinksIdWaitRouteImport.update({
+  id: '/api/v1/payment-links/$id/wait',
+  path: '/api/v1/payment-links/$id/wait',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -367,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/c/$category': typeof CCategoryRoute
   '/orders/$number': typeof OrdersNumberRoute
   '/p/$slug': typeof PSlugRoute
+  '/pay/$id': typeof PayIdRoute
   '/signin/2fa': typeof Signin2faRoute
   '/account/': typeof AccountIndexRoute
   '/signin/': typeof SigninIndexRoute
@@ -386,8 +425,10 @@ export interface FileRoutesByFullPath {
   '/api/v1/cart/': typeof ApiV1CartIndexRoute
   '/api/v1/categories/': typeof ApiV1CategoriesIndexRoute
   '/api/v1/checkout/': typeof ApiV1CheckoutIndexRoute
+  '/api/v1/events/': typeof ApiV1EventsIndexRoute
   '/api/v1/me/': typeof ApiV1MeIndexRoute
   '/api/v1/orders/': typeof ApiV1OrdersIndexRoute
+  '/api/v1/payment-links/': typeof ApiV1PaymentLinksIndexRoute
   '/api/v1/payment-methods/': typeof ApiV1PaymentMethodsIndexRoute
   '/api/v1/products/': typeof ApiV1ProductsIndexRoute
   '/api/v1/wallet/': typeof ApiV1WalletIndexRoute
@@ -397,8 +438,11 @@ export interface FileRoutesByFullPath {
   '/api/v1/me/2fa/setup': typeof ApiV1Me2faSetupRoute
   '/api/v1/orders/$number/cancel': typeof ApiV1OrdersNumberCancelRoute
   '/api/v1/orders/$number/refund-request': typeof ApiV1OrdersNumberRefundRequestRoute
+  '/api/v1/payment-links/$id/cancel': typeof ApiV1PaymentLinksIdCancelRoute
+  '/api/v1/payment-links/$id/wait': typeof ApiV1PaymentLinksIdWaitRoute
   '/api/v1/cart/items/': typeof ApiV1CartItemsIndexRoute
   '/api/v1/orders/$number/': typeof ApiV1OrdersNumberIndexRoute
+  '/api/v1/payment-links/$id/': typeof ApiV1PaymentLinksIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -423,6 +467,7 @@ export interface FileRoutesByTo {
   '/c/$category': typeof CCategoryRoute
   '/orders/$number': typeof OrdersNumberRoute
   '/p/$slug': typeof PSlugRoute
+  '/pay/$id': typeof PayIdRoute
   '/signin/2fa': typeof Signin2faRoute
   '/account': typeof AccountIndexRoute
   '/signin': typeof SigninIndexRoute
@@ -442,8 +487,10 @@ export interface FileRoutesByTo {
   '/api/v1/cart': typeof ApiV1CartIndexRoute
   '/api/v1/categories': typeof ApiV1CategoriesIndexRoute
   '/api/v1/checkout': typeof ApiV1CheckoutIndexRoute
+  '/api/v1/events': typeof ApiV1EventsIndexRoute
   '/api/v1/me': typeof ApiV1MeIndexRoute
   '/api/v1/orders': typeof ApiV1OrdersIndexRoute
+  '/api/v1/payment-links': typeof ApiV1PaymentLinksIndexRoute
   '/api/v1/payment-methods': typeof ApiV1PaymentMethodsIndexRoute
   '/api/v1/products': typeof ApiV1ProductsIndexRoute
   '/api/v1/wallet': typeof ApiV1WalletIndexRoute
@@ -453,8 +500,11 @@ export interface FileRoutesByTo {
   '/api/v1/me/2fa/setup': typeof ApiV1Me2faSetupRoute
   '/api/v1/orders/$number/cancel': typeof ApiV1OrdersNumberCancelRoute
   '/api/v1/orders/$number/refund-request': typeof ApiV1OrdersNumberRefundRequestRoute
+  '/api/v1/payment-links/$id/cancel': typeof ApiV1PaymentLinksIdCancelRoute
+  '/api/v1/payment-links/$id/wait': typeof ApiV1PaymentLinksIdWaitRoute
   '/api/v1/cart/items': typeof ApiV1CartItemsIndexRoute
   '/api/v1/orders/$number': typeof ApiV1OrdersNumberIndexRoute
+  '/api/v1/payment-links/$id': typeof ApiV1PaymentLinksIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -481,6 +531,7 @@ export interface FileRoutesById {
   '/c/$category': typeof CCategoryRoute
   '/orders/$number': typeof OrdersNumberRoute
   '/p/$slug': typeof PSlugRoute
+  '/pay/$id': typeof PayIdRoute
   '/signin/2fa': typeof Signin2faRoute
   '/account/': typeof AccountIndexRoute
   '/signin/': typeof SigninIndexRoute
@@ -500,8 +551,10 @@ export interface FileRoutesById {
   '/api/v1/cart/': typeof ApiV1CartIndexRoute
   '/api/v1/categories/': typeof ApiV1CategoriesIndexRoute
   '/api/v1/checkout/': typeof ApiV1CheckoutIndexRoute
+  '/api/v1/events/': typeof ApiV1EventsIndexRoute
   '/api/v1/me/': typeof ApiV1MeIndexRoute
   '/api/v1/orders/': typeof ApiV1OrdersIndexRoute
+  '/api/v1/payment-links/': typeof ApiV1PaymentLinksIndexRoute
   '/api/v1/payment-methods/': typeof ApiV1PaymentMethodsIndexRoute
   '/api/v1/products/': typeof ApiV1ProductsIndexRoute
   '/api/v1/wallet/': typeof ApiV1WalletIndexRoute
@@ -511,8 +564,11 @@ export interface FileRoutesById {
   '/api/v1/me/2fa/setup': typeof ApiV1Me2faSetupRoute
   '/api/v1/orders/$number/cancel': typeof ApiV1OrdersNumberCancelRoute
   '/api/v1/orders/$number/refund-request': typeof ApiV1OrdersNumberRefundRequestRoute
+  '/api/v1/payment-links/$id/cancel': typeof ApiV1PaymentLinksIdCancelRoute
+  '/api/v1/payment-links/$id/wait': typeof ApiV1PaymentLinksIdWaitRoute
   '/api/v1/cart/items/': typeof ApiV1CartItemsIndexRoute
   '/api/v1/orders/$number/': typeof ApiV1OrdersNumberIndexRoute
+  '/api/v1/payment-links/$id/': typeof ApiV1PaymentLinksIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -540,6 +596,7 @@ export interface FileRouteTypes {
     | '/c/$category'
     | '/orders/$number'
     | '/p/$slug'
+    | '/pay/$id'
     | '/signin/2fa'
     | '/account/'
     | '/signin/'
@@ -559,8 +616,10 @@ export interface FileRouteTypes {
     | '/api/v1/cart/'
     | '/api/v1/categories/'
     | '/api/v1/checkout/'
+    | '/api/v1/events/'
     | '/api/v1/me/'
     | '/api/v1/orders/'
+    | '/api/v1/payment-links/'
     | '/api/v1/payment-methods/'
     | '/api/v1/products/'
     | '/api/v1/wallet/'
@@ -570,8 +629,11 @@ export interface FileRouteTypes {
     | '/api/v1/me/2fa/setup'
     | '/api/v1/orders/$number/cancel'
     | '/api/v1/orders/$number/refund-request'
+    | '/api/v1/payment-links/$id/cancel'
+    | '/api/v1/payment-links/$id/wait'
     | '/api/v1/cart/items/'
     | '/api/v1/orders/$number/'
+    | '/api/v1/payment-links/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -596,6 +658,7 @@ export interface FileRouteTypes {
     | '/c/$category'
     | '/orders/$number'
     | '/p/$slug'
+    | '/pay/$id'
     | '/signin/2fa'
     | '/account'
     | '/signin'
@@ -615,8 +678,10 @@ export interface FileRouteTypes {
     | '/api/v1/cart'
     | '/api/v1/categories'
     | '/api/v1/checkout'
+    | '/api/v1/events'
     | '/api/v1/me'
     | '/api/v1/orders'
+    | '/api/v1/payment-links'
     | '/api/v1/payment-methods'
     | '/api/v1/products'
     | '/api/v1/wallet'
@@ -626,8 +691,11 @@ export interface FileRouteTypes {
     | '/api/v1/me/2fa/setup'
     | '/api/v1/orders/$number/cancel'
     | '/api/v1/orders/$number/refund-request'
+    | '/api/v1/payment-links/$id/cancel'
+    | '/api/v1/payment-links/$id/wait'
     | '/api/v1/cart/items'
     | '/api/v1/orders/$number'
+    | '/api/v1/payment-links/$id'
   id:
     | '__root__'
     | '/'
@@ -653,6 +721,7 @@ export interface FileRouteTypes {
     | '/c/$category'
     | '/orders/$number'
     | '/p/$slug'
+    | '/pay/$id'
     | '/signin/2fa'
     | '/account/'
     | '/signin/'
@@ -672,8 +741,10 @@ export interface FileRouteTypes {
     | '/api/v1/cart/'
     | '/api/v1/categories/'
     | '/api/v1/checkout/'
+    | '/api/v1/events/'
     | '/api/v1/me/'
     | '/api/v1/orders/'
+    | '/api/v1/payment-links/'
     | '/api/v1/payment-methods/'
     | '/api/v1/products/'
     | '/api/v1/wallet/'
@@ -683,8 +754,11 @@ export interface FileRouteTypes {
     | '/api/v1/me/2fa/setup'
     | '/api/v1/orders/$number/cancel'
     | '/api/v1/orders/$number/refund-request'
+    | '/api/v1/payment-links/$id/cancel'
+    | '/api/v1/payment-links/$id/wait'
     | '/api/v1/cart/items/'
     | '/api/v1/orders/$number/'
+    | '/api/v1/payment-links/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -704,6 +778,7 @@ export interface RootRouteChildren {
   CCategoryRoute: typeof CCategoryRoute
   OrdersNumberRoute: typeof OrdersNumberRoute
   PSlugRoute: typeof PSlugRoute
+  PayIdRoute: typeof PayIdRoute
   Signin2faRoute: typeof Signin2faRoute
   SigninIndexRoute: typeof SigninIndexRoute
   ApiV1AddressesIdRoute: typeof ApiV1AddressesIdRoute
@@ -722,8 +797,10 @@ export interface RootRouteChildren {
   ApiV1CartIndexRoute: typeof ApiV1CartIndexRoute
   ApiV1CategoriesIndexRoute: typeof ApiV1CategoriesIndexRoute
   ApiV1CheckoutIndexRoute: typeof ApiV1CheckoutIndexRoute
+  ApiV1EventsIndexRoute: typeof ApiV1EventsIndexRoute
   ApiV1MeIndexRoute: typeof ApiV1MeIndexRoute
   ApiV1OrdersIndexRoute: typeof ApiV1OrdersIndexRoute
+  ApiV1PaymentLinksIndexRoute: typeof ApiV1PaymentLinksIndexRoute
   ApiV1PaymentMethodsIndexRoute: typeof ApiV1PaymentMethodsIndexRoute
   ApiV1ProductsIndexRoute: typeof ApiV1ProductsIndexRoute
   ApiV1WalletIndexRoute: typeof ApiV1WalletIndexRoute
@@ -733,8 +810,11 @@ export interface RootRouteChildren {
   ApiV1Me2faSetupRoute: typeof ApiV1Me2faSetupRoute
   ApiV1OrdersNumberCancelRoute: typeof ApiV1OrdersNumberCancelRoute
   ApiV1OrdersNumberRefundRequestRoute: typeof ApiV1OrdersNumberRefundRequestRoute
+  ApiV1PaymentLinksIdCancelRoute: typeof ApiV1PaymentLinksIdCancelRoute
+  ApiV1PaymentLinksIdWaitRoute: typeof ApiV1PaymentLinksIdWaitRoute
   ApiV1CartItemsIndexRoute: typeof ApiV1CartItemsIndexRoute
   ApiV1OrdersNumberIndexRoute: typeof ApiV1OrdersNumberIndexRoute
+  ApiV1PaymentLinksIdIndexRoute: typeof ApiV1PaymentLinksIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -907,6 +987,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pay/$id': {
+      id: '/pay/$id'
+      path: '/pay/$id'
+      fullPath: '/pay/$id'
+      preLoaderRoute: typeof PayIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signin/': {
       id: '/signin/'
       path: '/signin'
@@ -1019,6 +1106,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1CheckoutQuoteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/events/': {
+      id: '/api/v1/events/'
+      path: '/api/v1/events'
+      fullPath: '/api/v1/events/'
+      preLoaderRoute: typeof ApiV1EventsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/me/': {
       id: '/api/v1/me/'
       path: '/api/v1/me'
@@ -1031,6 +1125,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/orders'
       fullPath: '/api/v1/orders/'
       preLoaderRoute: typeof ApiV1OrdersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payment-links/': {
+      id: '/api/v1/payment-links/'
+      path: '/api/v1/payment-links'
+      fullPath: '/api/v1/payment-links/'
+      preLoaderRoute: typeof ApiV1PaymentLinksIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/payment-methods/': {
@@ -1124,6 +1225,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1OrdersNumberRefundRequestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/payment-links/$id/': {
+      id: '/api/v1/payment-links/$id/'
+      path: '/api/v1/payment-links/$id'
+      fullPath: '/api/v1/payment-links/$id/'
+      preLoaderRoute: typeof ApiV1PaymentLinksIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payment-links/$id/cancel': {
+      id: '/api/v1/payment-links/$id/cancel'
+      path: '/api/v1/payment-links/$id/cancel'
+      fullPath: '/api/v1/payment-links/$id/cancel'
+      preLoaderRoute: typeof ApiV1PaymentLinksIdCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payment-links/$id/wait': {
+      id: '/api/v1/payment-links/$id/wait'
+      path: '/api/v1/payment-links/$id/wait'
+      fullPath: '/api/v1/payment-links/$id/wait'
+      preLoaderRoute: typeof ApiV1PaymentLinksIdWaitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1169,6 +1291,7 @@ const rootRouteChildren: RootRouteChildren = {
   CCategoryRoute: CCategoryRoute,
   OrdersNumberRoute: OrdersNumberRoute,
   PSlugRoute: PSlugRoute,
+  PayIdRoute: PayIdRoute,
   Signin2faRoute: Signin2faRoute,
   SigninIndexRoute: SigninIndexRoute,
   ApiV1AddressesIdRoute: ApiV1AddressesIdRoute,
@@ -1187,8 +1310,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1CartIndexRoute: ApiV1CartIndexRoute,
   ApiV1CategoriesIndexRoute: ApiV1CategoriesIndexRoute,
   ApiV1CheckoutIndexRoute: ApiV1CheckoutIndexRoute,
+  ApiV1EventsIndexRoute: ApiV1EventsIndexRoute,
   ApiV1MeIndexRoute: ApiV1MeIndexRoute,
   ApiV1OrdersIndexRoute: ApiV1OrdersIndexRoute,
+  ApiV1PaymentLinksIndexRoute: ApiV1PaymentLinksIndexRoute,
   ApiV1PaymentMethodsIndexRoute: ApiV1PaymentMethodsIndexRoute,
   ApiV1ProductsIndexRoute: ApiV1ProductsIndexRoute,
   ApiV1WalletIndexRoute: ApiV1WalletIndexRoute,
@@ -1198,8 +1323,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1Me2faSetupRoute: ApiV1Me2faSetupRoute,
   ApiV1OrdersNumberCancelRoute: ApiV1OrdersNumberCancelRoute,
   ApiV1OrdersNumberRefundRequestRoute: ApiV1OrdersNumberRefundRequestRoute,
+  ApiV1PaymentLinksIdCancelRoute: ApiV1PaymentLinksIdCancelRoute,
+  ApiV1PaymentLinksIdWaitRoute: ApiV1PaymentLinksIdWaitRoute,
   ApiV1CartItemsIndexRoute: ApiV1CartItemsIndexRoute,
   ApiV1OrdersNumberIndexRoute: ApiV1OrdersNumberIndexRoute,
+  ApiV1PaymentLinksIdIndexRoute: ApiV1PaymentLinksIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

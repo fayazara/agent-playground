@@ -157,7 +157,7 @@ export const checkout = spec({
   name: "checkout",
   title: "Place order",
   description:
-    "Place an order for everything in the bag. Payment is always taken from the customer's Pebble wallet (agents cannot enter card details or top up the wallet), and the order is subject to the spending limits the account owner set for this connection. Provide either address_id (from list_addresses) or a full address. Check get_checkout_quote and get_wallet first; if the wallet balance is too short the order is declined and the owner must add funds on the website. Returns the order number, items, totals and delivery address.",
+    "Place an order for everything in the bag. Payment is always taken from the customer's Pebble wallet (agents cannot enter card details or top up the wallet), and the order is subject to the spending limits the account owner set for this connection. Provide either address_id (from list_addresses) or a full address. Check get_checkout_quote and get_wallet first; if the wallet balance is too short or the order is over your limit, use create_payment_link to ask the owner to pay instead. Returns the order number, items, totals and delivery address.",
   auth: "user",
   readOnly: false,
   destructive: true,
@@ -225,6 +225,55 @@ export const requestRefund = spec({
   }),
 })
 
+const paymentLinkId = z.string().min(4).max(64).describe("Payment link id from create_payment_link (pl_...).")
+
+export const createPaymentLink = spec({
+  name: "create_payment_link",
+  title: "Ask the owner to pay",
+  description:
+    "Ask the account owner to pay for the current bag instead of paying from the wallet, for example when the wallet balance is too low or the order is over your spending limit. Snapshots the bag, delivery address and shipping method into a payment link and returns its URL; give the URL to the person. They open it signed in to their account, review the items and pay with a card or their wallet, or decline. Links expire after 30 minutes. Then call wait_for_payment to be told the moment they pay (it returns the order). Clients that support the MCP Tasks extension get a task to poll instead. Your spending limits do not apply because the owner is paying.",
+  auth: "user",
+  readOnly: false,
+  input: z.object({
+    address_id: z.string().min(1).optional().describe("A saved address id from list_addresses."),
+    address: addressInput.optional().describe("A new delivery address, used when address_id is not given."),
+    shipping_method: z.enum(["standard", "express"]).describe("standard (free over $120) or express."),
+    note: z.string().trim().max(500).optional().describe("A short note shown to the owner on the payment page, e.g. why you are asking."),
+  }),
+})
+
+export const getPaymentLink = spec({
+  name: "get_payment_link",
+  title: "Get payment link",
+  description:
+    "The current state of a payment link: open (waiting for the owner), paid (with the order number), declined, cancelled or expired, plus its items, totals and expiry.",
+  auth: "user",
+  readOnly: true,
+  input: z.object({ payment_link_id: paymentLinkId }),
+})
+
+export const cancelPaymentLink = spec({
+  name: "cancel_payment_link",
+  title: "Cancel payment link",
+  description: "Withdraw a payment link you created that has not been paid yet, for example because the bag changed. The owner can no longer pay it.",
+  auth: "user",
+  readOnly: false,
+  input: z.object({ payment_link_id: paymentLinkId }),
+})
+
+export const waitForPayment = spec({
+  name: "wait_for_payment",
+  title: "Wait for payment",
+  description:
+    "Wait for the account owner to act on a payment link. Holds for up to timeout_seconds (default 25, at most 30) and returns as soon as the link is paid, declined, cancelled or expired; when paid, the result includes the order. If it returns with the link still open, call it again to keep waiting.",
+  auth: "user",
+  readOnly: true,
+  input: z.object({
+    payment_link_id: paymentLinkId,
+    timeout_seconds: z.number().int().min(1).max(30).optional().describe("How long to wait, default 25, at most 30."),
+  }),
+})
+
 /** Tools that work without signing in (served at /mcp/public). */
 export const publicToolSpecs = [searchProducts, getProduct, listCategories, getShippingInfo] as const
 
@@ -242,6 +291,10 @@ export const toolSpecs = [
   getCheckoutQuote,
   listAddresses,
   checkout,
+  createPaymentLink,
+  getPaymentLink,
+  cancelPaymentLink,
+  waitForPayment,
   getWallet,
   listOrders,
   getOrder,

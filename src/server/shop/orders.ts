@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { db } from "@/db"
 import {
   orderItems,
@@ -9,6 +9,7 @@ import {
   wallets,
 } from "@/db/schema"
 import { newId, ShopError } from "./errors"
+import { afterEvents, eventInsert } from "./events"
 import { ensureWallet } from "./wallet"
 import type { Actor, ShippingAddress } from "./types"
 
@@ -28,11 +29,34 @@ function statusByAge(current: string, createdAt: number): string {
 
 type OrderRow = typeof orders.$inferSelect
 
+const statusEvent = (row: OrderRow, to: string, now: number) =>
+  eventInsert(row.userId, "order.status_changed", row.number, { orderNumber: row.number, from: row.status, status: to, total: row.total }, now)
+
 async function syncStatus(row: OrderRow): Promise<OrderRow> {
   const next = statusByAge(row.status, row.createdAt)
   if (next === row.status) return row
-  await db.update(orders).set({ status: next, updatedAt: Date.now() }).where(eq(orders.id, row.id))
-  return { ...row, status: next }
+  const now = Date.now()
+  // Only the request that wins the transition records it, so each change is one event.
+  const moved = await db
+    .update(orders)
+    .set({ status: next, updatedAt: now })
+    .where(and(eq(orders.id, row.id), eq(orders.status, row.status)))
+    .returning({ id: orders.id })
+  if (moved.length) {
+    await statusEvent(row, next, now)
+    afterEvents(row.userId)
+  }
+  return { ...row, status: next, updatedAt: now }
+}
+
+/** Bring every in-flight order of an account up to date, so status events exist without anyone opening the order. */
+export async function syncAccountOrders(userId: string) {
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.userId, userId), inArray(orders.status, ["paid", "processing", "shipped"])))
+    .all()
+  await Promise.all(rows.map(syncStatus))
 }
 
 export const SHIPPING_LABELS: Record<string, string> = {
@@ -133,6 +157,8 @@ export async function cancelOrder(actor: Actor, number: string) {
     .where(and(eq(orders.id, o.id), eq(orders.status, o.status)))
     .returning({ id: orders.id })
   if (!claimed.length) throw new ShopError("conflict", "This order just changed. Refresh and try again.")
+  await statusEvent(o, "cancelled", now)
+  afterEvents(o.userId)
   // Put the stock back.
   for (const i of items) {
     await db

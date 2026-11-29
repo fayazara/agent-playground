@@ -2,15 +2,16 @@ import { Link, createFileRoute } from "@tanstack/react-router"
 import { ArrowRightIcon } from "@phosphor-icons/react"
 import { listOrders } from "@/server/fns/orders"
 import { getWallet } from "@/server/fns/wallet"
+import { listPaymentRequests } from "@/server/fns/payment-links"
 import { formatPrice } from "@/data/catalog"
 import { buttonClass } from "@/components/ui/button"
-import { AccountHeading, Empty, OrderRow, SubHeading } from "@/components/account/parts"
+import { AccountHeading, Empty, OrderRow, PaymentRequestRow, SubHeading } from "@/components/account/parts"
 import { pageHead } from "@/components/seo"
 
 export const Route = createFileRoute("/account/")({
   loader: async () => {
-    const [orders, wallet] = await Promise.all([listOrders(), getWallet()])
-    return { orders, balance: wallet.balance }
+    const [orders, wallet, requests] = await Promise.all([listOrders(), getWallet(), listPaymentRequests()])
+    return { orders, balance: wallet.balance, requests: requests.filter((r) => r.status === "open") }
   },
   head: () => pageHead({ title: "Your account", description: "Your orders, addresses, wallet and security settings." }),
   component: Overview,
@@ -22,7 +23,7 @@ function greeting() {
 }
 
 function Overview() {
-  const { orders, balance } = Route.useLoaderData()
+  const { orders, balance, requests } = Route.useLoaderData()
   const { user } = Route.useRouteContext()
   const recent = orders.slice(0, 3)
   return (
@@ -47,6 +48,12 @@ function Overview() {
           </Link>
         </div>
       </div>
+      {requests.length ? (
+        <section>
+          <SubHeading title={requests.length === 1 ? "A payment request is waiting" : `${requests.length} payment requests are waiting`} intro="Review what your agent put together, then pay or decline." />
+          <div className="space-y-3">{requests.map((r) => <PaymentRequestRow key={r.id} request={r} />)}</div>
+        </section>
+      ) : null}
       <section>
         <SubHeading title="Recent orders" />
         {recent.length ? (

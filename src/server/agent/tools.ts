@@ -6,6 +6,12 @@ import type { z } from "zod"
 import {
   addToCart,
   cancelOrder,
+  cancelPaymentLink,
+  createPaymentLink,
+  getPaymentLink,
+  newTaskId,
+  paymentLinkSummary,
+  waitForPayment,
   checkout,
   formatMoney,
   getCart,
@@ -28,7 +34,9 @@ import {
   type Actor,
   type CartView,
   type OrderView,
+  type PaymentLinkView,
 } from "@/server/shop"
+import { taskFromLink } from "./tasks"
 import * as specs from "./tool-specs"
 import type { ToolSpec } from "./tool-specs"
 
@@ -37,11 +45,21 @@ export interface ToolResult {
   text: string
   /** Structured JSON for programmatic use. Always an object. */
   data: Record<string, unknown>
+  /** MCP Tasks: when set, the call is answered with this CreateTaskResult instead of a CallToolResult. */
+  task?: Record<string, unknown>
+}
+
+export interface ToolContext {
+  /** Site origin, for absolute URLs in results. */
+  origin: string
+  /** The client declared the MCP Tasks extension on this request, so a task may be returned. */
+  tasks: boolean
+  signal?: AbortSignal
 }
 
 export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
   spec: ToolSpec<S>
-  handler: (actor: Actor | null, input: z.infer<S>) => Promise<ToolResult>
+  handler: (actor: Actor | null, input: z.infer<S>, ctx: ToolContext) => Promise<ToolResult>
 }
 
 function def<S extends z.ZodObject>(spec: ToolSpec<S>, handler: ToolDef<S>["handler"]): ToolDef<S> {
@@ -72,7 +90,7 @@ const cartData = (cart: CartView) => ({
   hasIssues: cart.hasIssues,
 })
 
-function orderText(o: OrderView) {
+export function orderText(o: OrderView) {
   const a = o.shippingAddress
   const items = o.items.map((i) => `- ${i.qty} x ${i.name}${Object.keys(i.options).length ? ` (${opts(i.options)})` : ""} [${i.sku}] ${$(i.lineTotal)}`)
   return [
@@ -87,7 +105,24 @@ function orderText(o: OrderView) {
     .join("\n")
 }
 
-const orderData = ({ items, ...o }: OrderView) => ({ ...o, items: items.map(({ image: _i, ...rest }) => rest) })
+export const orderData = ({ items, ...o }: OrderView) => ({ ...o, items: items.map(({ image: _i, ...rest }) => rest) })
+
+export function paymentLinkText(l: PaymentLinkView, origin: string) {
+  const items = l.lines.map((i) => `- ${i.qty} x ${i.name}${Object.keys(i.options).length ? ` (${opts(i.options)})` : ""} [${i.sku}] ${$(i.lineTotal)}`)
+  return [
+    `Payment link ${l.id}: ${l.status}.`,
+    paymentLinkSummary(l, origin),
+    ...items,
+    `Subtotal ${$(l.subtotal)}, ${l.shippingMethod.label} ${l.shippingCost ? $(l.shippingCost) : "free"}, tax ${$(l.tax)}. Total ${$(l.total)}.`,
+  ].join("\n")
+}
+
+export const paymentLinkData = (l: PaymentLinkView, origin: string) => ({
+  ...l,
+  url: `${origin}${l.url}`,
+  orderUrl: l.orderUrl ? `${origin}${l.orderUrl}` : null,
+  lines: l.lines.map(({ image: _i, ...rest }) => rest),
+})
 
 export const tools = [
   def(specs.searchProducts, async (_a, i) => {
@@ -270,6 +305,40 @@ export const tools = [
       payment: { type: "wallet" },
     })
     return { text: `Order placed.\n${orderText(order)}`, data: orderData(order) }
+  }),
+
+  def(specs.createPaymentLink, async (a, i, ctx) => {
+    const actor = needUser(a)
+    if (!i.address_id && !i.address)
+      throw new ShopError("invalid_request", "Provide address_id (from list_addresses) or a full address to deliver to.")
+    const { link, row } = await createPaymentLink(actor, {
+      address: i.address_id ? { addressId: i.address_id } : { address: i.address! },
+      shippingMethod: i.shipping_method,
+      note: i.note,
+      taskId: ctx.tasks ? newTaskId() : undefined,
+    })
+    const text = `${paymentLinkText(link, ctx.origin)}\nSend the account owner this link: ${ctx.origin}${link.url}\nThen call wait_for_payment with payment_link_id ${link.id} to find out when they pay.`
+    return { text, data: paymentLinkData(link, ctx.origin), task: ctx.tasks ? await taskFromLink(row, ctx.origin) : undefined }
+  }),
+
+  def(specs.getPaymentLink, async (a, i, ctx) => {
+    const l = await getPaymentLink(needUser(a).userId, i.payment_link_id)
+    return { text: paymentLinkText(l, ctx.origin), data: paymentLinkData(l, ctx.origin) }
+  }),
+
+  def(specs.cancelPaymentLink, async (a, i, ctx) => {
+    const l = await cancelPaymentLink(needUser(a), i.payment_link_id)
+    return { text: `Payment link ${l.id} has been cancelled. The account owner can no longer pay it.`, data: paymentLinkData(l, ctx.origin) }
+  }),
+
+  def(specs.waitForPayment, async (a, i, ctx) => {
+    const actor = needUser(a)
+    const { link, timedOut } = await waitForPayment(actor.userId, i.payment_link_id, (i.timeout_seconds ?? 25) * 1000, ctx.signal)
+    const order = link.orderNumber ? await getOrder(actor.userId, link.orderNumber) : null
+    const text = timedOut
+      ? `Still waiting: the account owner hasn't paid yet. Call wait_for_payment again to keep waiting (the link expires ${link.expiresAt}).`
+      : `${paymentLinkSummary(link, ctx.origin)}${order ? `\n${orderText(order)}` : ""}`
+    return { text, data: { ...paymentLinkData(link, ctx.origin), timedOut, order: order ? orderData(order) : null } }
   }),
 
   def(specs.getWallet, async (a, i) => {

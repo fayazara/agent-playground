@@ -9,7 +9,9 @@ import { useToast } from "@/components/ui/toast"
 import { useViewer } from "@/components/layout/viewer"
 import { StatusBadge } from "@/components/commerce/order-timeline"
 import { formatDate } from "@/components/commerce/format"
+import { Badge } from "@/components/ui/badge"
 import type { OrderView } from "@/server/shop/orders"
+import type { PaymentLinkView } from "@/server/shop/payment-links"
 
 export function AccountHeading({ title, intro, action }: { title: string; intro?: string; action?: ReactNode }) {
   return (
@@ -139,4 +141,59 @@ export function Empty({ title, body, action }: { title: string; body: string; ac
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   )
+}
+
+type PaymentRequest = PaymentLinkView
+
+const REQUEST_STATUS: Record<PaymentRequest["status"], { label: string; tone: "clay" | "moss" | "neutral" }> = {
+  open: { label: "Waiting for you", tone: "clay" },
+  paid: { label: "Paid", tone: "moss" },
+  declined: { label: "Declined", tone: "neutral" },
+  cancelled: { label: "Withdrawn", tone: "neutral" },
+  expired: { label: "Expired", tone: "neutral" },
+}
+
+/** One payment request an agent sent the account owner. Open ones link to the pay page. */
+export function PaymentRequestRow({ request }: { request: PaymentRequest }) {
+  const shown = request.lines.slice(0, 3)
+  const s = REQUEST_STATUS[request.status]
+  const body = (
+    <>
+      <span className="flex shrink-0 -space-x-3">
+        {shown.map((i) => (
+          <img key={i.sku} src={i.image} alt="" className="size-14 rounded-xl border-2 border-card bg-paper-2 object-cover sm:size-16" />
+        ))}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-[0.9375rem] font-medium">{request.agent ?? "Payment request"}</span>
+          <Badge tone={s.tone}>{s.label}</Badge>
+        </span>
+        <span suppressHydrationWarning className="mt-0.5 block truncate text-sm text-ink-2">
+          {formatDate(request.createdAt)} · {request.itemCount} {request.itemCount === 1 ? "item" : "items"}
+          {request.orderNumber ? ` · ${request.orderNumber}` : ""}
+          {request.note ? ` · ${request.note}` : ""}
+        </span>
+      </span>
+      <span className="text-right">
+        <span className="block text-[0.9375rem] font-medium tabular-nums">{formatPrice(request.total)}</span>
+        {request.status === "open" ? <span className="text-sm font-medium text-clay-dark">Review and pay</span> : null}
+      </span>
+    </>
+  )
+  const cls =
+    "group flex items-center gap-4 rounded-2xl bg-card p-3 pr-5 shadow-[inset_0_0_0_1px_var(--color-line)] transition-[box-shadow,background-color,transform] duration-150 ease-[var(--ease-out)] sm:gap-5"
+  if (request.status === "open")
+    return (
+      <Link to="/pay/$id" params={{ id: request.id }} className={cn(cls, "hover:bg-paper active:scale-[0.995] shadow-[inset_0_0_0_1.5px_var(--color-clay)]")}>
+        {body}
+      </Link>
+    )
+  if (request.orderNumber)
+    return (
+      <Link to="/orders/$number" params={{ number: request.orderNumber }} className={cn(cls, "hover:bg-paper active:scale-[0.995]")}>
+        {body}
+      </Link>
+    )
+  return <div className={cn(cls, "opacity-80")}>{body}</div>
 }

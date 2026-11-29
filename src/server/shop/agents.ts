@@ -116,7 +116,7 @@ function monthStart() {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)
 }
 
-/** Cents this client has spent on live (not cancelled/refunded) orders so far this month. */
+/** Cents this client has spent on live (not cancelled/refunded) orders it paid for itself this month. */
 export async function monthlySpend(userId: string, clientId: string) {
   const [row] = await db
     .select({ total: sql<number>`coalesce(sum(${orders.total}), 0)` })
@@ -126,7 +126,9 @@ export async function monthlySpend(userId: string, clientId: string) {
         eq(orders.userId, userId),
         eq(orders.clientId, clientId),
         gte(orders.createdAt, monthStart()),
-        notInArray(orders.status, ["cancelled", "refunded"])
+        notInArray(orders.status, ["cancelled", "refunded"]),
+        // Orders the owner paid through a payment link are the owner's spending, not the agent's.
+        isNull(orders.paymentLinkId)
       )
     )
   return Number(row?.total ?? 0)

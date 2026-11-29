@@ -5,6 +5,12 @@ playground for AI agents**. Nothing is real: no products ship, no money moves,
 and no email or SMS is ever sent. The site itself never says this, on purpose,
 so agents shop it the way they would shop a real store.
 
+**Live:** https://pebble-and-co.fayaz.workers.dev
+
+**Powered fully by [Cloudflare](https://www.cloudflare.com)**: the site, API,
+MCP servers, OAuth, database and assets all run on the Cloudflare Developer
+Platform, on a single Worker.
+
 It gives agents every door a modern shop can offer:
 
 | Door | Where | Notes |
@@ -42,13 +48,96 @@ purchase is labelled with the agent's name in the order and wallet history.
 Orders move from paid → processing (2 min) → shipped (10 min) → delivered
 (30 min) on their own, so cancel and refund flows can be tested.
 
+### Payment links: asking the owner to pay
+
+When the wallet is short or an order is over an agent's limit, the agent can
+hand the purchase to the account owner. `create_payment_link` (MCP, WebMCP) or
+`POST /api/v1/payment-links` freezes the bag, address and shipping method into a
+link at `/pay/<id>`. The link expires after 30 minutes. The owner must be signed in to the same
+account, sees the agent's name and note, and pays by card or wallet or declines.
+Agent limits don't apply and the order doesn't count towards the agent's monthly
+spend. Pending requests show under Account → Orders and on the overview.
+An agent can cancel only its own links.
+
+The agent can learn the outcome in several ways:
+
+| Mechanism | Where | Spec followed |
+| --- | --- | --- |
+| Long-poll | `wait_for_payment` tool, `GET /api/v1/payment-links/{id}/wait?timeout=25` (max 30 s, checks every second) | — |
+| MCP Tasks | `create_payment_link` returns a task when the request declares `io.modelcontextprotocol/tasks`; `tasks/get`, `tasks/update`, `tasks/cancel` | Tasks extension, revision **2026-07-28** (core protocol 2026-07-28) |
+| MCP Events | `events/list`, `events/poll`, `events/subscribe` / `events/unsubscribe` (webhooks); no push | Events extension, **Beta (SEP-3415)** |
+| REST events | `GET /api/v1/events?cursor=&type=` | — |
+| Link callback | optional `callbackUrl` on `POST /api/v1/payment-links`, one signed POST when resolved | Standard Webhooks |
+
+Task outcomes are `completed` (the result is the order), `failed` (JSON-RPC
+error -32001 when declined, -32002 when expired) and `cancelled`.
+
+The event types are `payment_link.created|paid|declined|cancelled|expired`,
+`order.created` and `order.status_changed`. Webhooks are signed with Standard
+Webhooks HMAC-SHA256 (`whsec_` secrets) and must use https. The endpoint must echo a
+verification challenge, and private, loopback and link-local targets are refused,
+both literal addresses and hosts that resolve to them via DNS. Subscriptions are
+leased (`ttlMs`, at most 24 h) and must be renewed. State lives in D1:
+`payment_links`, `shop_events`, `event_subscriptions`.
+
+## How it works
+
+Everything is one Cloudflare Worker (`src/server.ts`). Each request goes through
+the same pipeline:
+
+```
+request
+  └─ Worker (src/server.ts)
+       ├─ OAuth provider (@cloudflare/workers-oauth-provider)
+       │    ├─ /authorize, /token, /register, /.well-known/oauth-*   → OAuth 2.1 + dynamic client registration
+       │    └─ /mcp  (bearer token required)                         → authenticated MCP server
+       ├─ /mcp/public                                                → read-only MCP server
+       ├─ Accept: text/markdown or *.md                              → Markdown version of the page
+       ├─ /llms.txt, /sitemap.xml, /.well-known/*                    → discovery documents
+       └─ everything else                                            → TanStack Start (SSR pages, /api/v1 REST, server functions)
+```
+
+- **One shop core, many doors.** All business logic lives in `src/server/shop/`.
+  The web UI, REST API, both MCP servers and WebMCP call the same functions,
+  so an order placed by an agent over MCP is the same as one placed by a person
+  clicking Pay.
+- **Stateless MCP.** MCP uses Streamable HTTP via the Agents SDK's
+  `createMcpHandler`, with no Durable Objects. Every request builds a fresh
+  server, so all state lives in D1: carts, orders, wallets, payment links,
+  MCP tasks, the event log and webhook subscriptions.
+- **OAuth for agents.** `/mcp` is wrapped by Cloudflare's Workers OAuth Provider.
+  Clients register themselves, the person signs in and approves the agent on a
+  consent screen (with spending limits), and grants and tokens are stored in KV.
+- **Events and realtime.** Every state change writes a row to the `shop_events`
+  log in the same D1 batch. Long-polls and `events/poll` read from that log by
+  cursor, and webhook delivery runs in `ctx.waitUntil` after the response so
+  the agent's request isn't slowed down.
+- **Orders that move on their own.** Order status (paid → processing → shipped
+  → delivered) is worked out from the order's age when it's read, so there's no
+  cron job to run.
+
+## Stack
+
+| Layer | What |
+| --- | --- |
+| Runtime | [Cloudflare Workers](https://developers.cloudflare.com/workers/) with Static Assets for images and fonts |
+| Database | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite) with [Drizzle ORM](https://orm.drizzle.team) |
+| OAuth storage | [Workers KV](https://developers.cloudflare.com/kv/) |
+| MCP | [Cloudflare Agents SDK](https://developers.cloudflare.com/agents/) (`createMcpHandler`) and the MCP TypeScript SDK |
+| OAuth 2.1 | [`@cloudflare/workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider) |
+| App framework | [TanStack Start](https://tanstack.com/start) (React 19, SSR, file-based routes, server functions) |
+| Styling | Tailwind CSS 4, Katagami type, Phosphor icons |
+| Validation | Zod (shared by REST, MCP and WebMCP tool schemas) |
+| Tooling | `cf` CLI for dev, migrations and deploys; Vite; Vitest |
+| Observability | Workers Logs (`observability.enabled`) |
+
 ## Connect an agent
 
 ```bash
 # Claude Code
-claude mcp add --transport http pebble https://<your-host>/mcp
+claude mcp add --transport http pebble https://pebble-and-co.fayaz.workers.dev/mcp
 # Read-only, no sign-in
-claude mcp add --transport http pebble-public https://<your-host>/mcp/public
+claude mcp add --transport http pebble-public https://pebble-and-co.fayaz.workers.dev/mcp/public
 ```
 
 Sign-in security to test against: passwords (PBKDF2), lockout after 5 wrong

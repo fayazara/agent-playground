@@ -8,6 +8,7 @@ import {
   formatMoney,
   getCart,
   getProductDetail,
+  getPaymentLink,
   getWallet,
   listCategories,
   listOrders,
@@ -45,6 +46,7 @@ export function hasMarkdownTwin(path: string) {
     /^\/(shipping|returns|help|about|cart|search|account|orders)$/.test(path) ||
     /^\/account\/orders$/.test(path) ||
     /^\/c\/[^/]+$/.test(path) ||
+    /^\/pay\/[^/]+$/.test(path) ||
     /^\/p\/[^/]+$/.test(path)
   )
 }
@@ -353,6 +355,52 @@ ${FOOTER}
 `)
 }
 
+async function payRequest(request: Request, id: string) {
+  const user = await getSessionUser(request)
+  if (!user)
+    return md(`# Payment request\n\nSign in to see this payment request: [sign in](/signin?redirect=${encodeURIComponent(`/pay/${id}`)}).\n\n${FOOTER}\n`, 401)
+  let l
+  try {
+    l = await getPaymentLink(user.id, id)
+  } catch (e) {
+    if (e instanceof ShopError && e.code === "not_found")
+      return md(`# Payment request not found\n\nThere is no payment request with this link on the account you're signed in to.\n\n${FOOTER}\n`, 404)
+    throw e
+  }
+  const a = l.shippingAddress
+  const status: Record<typeof l.status, string> = {
+    open: `Waiting for payment. Expires ${l.expiresAt}.`,
+    paid: `Paid. Order [${l.orderNumber}](/orders/${l.orderNumber}).`,
+    declined: "Declined by the account owner. Nothing was charged.",
+    cancelled: "Withdrawn before it was paid. Nothing was charged.",
+    expired: "Expired unpaid. Nothing was charged.",
+  }
+  return md(`# Payment request
+
+- Requested by: ${l.agent ?? "an assistant"}, ${l.createdAt}
+- Status: **${l.status}**. ${status[l.status]}
+${l.note ? `- Note: ${l.note}\n` : ""}
+## Items
+
+${l.lines.map((i) => `- ${i.qty} x [${i.name}](/p/${i.productSlug}) (${Object.values(i.options).join(" / ") || "standard"}) \`${i.sku}\` — ${$(i.lineTotal)}`).join("\n")}
+
+## Totals
+
+| | |
+| --- | --- |
+| Subtotal | ${$(l.subtotal)} |
+| ${l.shippingMethod.label} | ${l.shippingCost ? $(l.shippingCost) : "Free"} |
+| Tax | ${$(l.tax)} |
+| **Total** | **${$(l.total)}** |
+
+## Delivery
+
+${a.fullName}, ${a.line1}${a.line2 ? `, ${a.line2}` : ""}, ${a.city}, ${a.region} ${a.postalCode}, ${a.country}
+
+${l.status === "open" ? "The account owner pays on this page in a browser, with a card or the Pebble wallet, or declines. Agents follow along with `wait_for_payment` (MCP) or `GET /api/v1/payment-links/{id}/wait`.\n\n" : ""}${FOOTER}
+`)
+}
+
 /**
  * Render a Markdown page for a normalised path (no `.md` suffix) or return null when this route has none.
  * Authenticated pages (cart, account) read the session cookie.
@@ -369,6 +417,7 @@ export async function renderMarkdownPage(request: Request, path: string): Promis
   else if (path === "/cart") body = await cart(request)
   else if (path === "/account") return account(request, false)
   else if (path === "/account/orders" || path === "/orders") return account(request, true)
+  else if (path.startsWith("/pay/")) return payRequest(request, decodeURIComponent(path.slice(5)))
   else if (path.startsWith("/c/")) body = await category(decodeURIComponent(path.slice(3)))
   else if (path.startsWith("/p/")) body = await product(decodeURIComponent(path.slice(3)))
   if (body === null) return null
