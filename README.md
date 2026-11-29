@@ -1,104 +1,104 @@
-# TanStack Start + Cloudflare Workers Template
+# Pebble & Co. — an agent-ready shop for testing AI agents
 
-A minimal, agent-first starter for building full-stack apps on Cloudflare
-Workers with TanStack Start and the [`cf` CLI](https://developers.cloudflare.com/cf/).
+Pebble & Co. looks and works like a real homeware store, but it is a **test
+playground for AI agents**. Nothing is real: no products ship, no money moves,
+and no email or SMS is ever sent. The site itself never says this, on purpose,
+so agents shop it the way they would shop a real store.
 
-> [!NOTE]
-> This is a highly opinionated starter kit made specifically for coding
-> agents (Claude Code, opencode, Codex, …). `cf` and the Cloudflare Vite
-> plugin 2.0 are both in beta, so expect things to move.
+It gives agents every door a modern shop can offer:
 
-**Includes:**
+| Door | Where | Notes |
+| --- | --- | --- |
+| HTML storefront | `/` | Real accounts, bag, checkout, orders, account area |
+| Markdown | any page with `Accept: text/markdown` or a `.md` suffix (`/p/pebble-mug.md`) | `Link: rel="alternate"` + `Vary: Accept` on HTML |
+| MCP (OAuth 2.1) | `/mcp` | Streamable HTTP, dynamic client registration, consent screen with spending limits |
+| MCP (public) | `/mcp/public` | Read-only catalogue tools, no sign-in |
+| WebMCP | in the page | `document.modelContext.registerTool` (falls back to `navigator.modelContext`); same tools as MCP plus `get_current_page` / `navigate`; checkout asks the person to confirm |
+| REST | `/api/v1/*`, spec at `/openapi.json` | Session cookie or `Authorization: Bearer pk_live_…` (Account → Agents & API) |
+| Discovery | `/llms.txt`, `/llms-full.txt`, `/robots.txt`, `/sitemap.xml`, `/.well-known/api-catalog`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/.well-known/mcp.json` | |
 
-- TanStack Start on Vite, deployed as a Cloudflare Worker
-- `cloudflare.config.ts` — typed config for the `cf` CLI (no `wrangler.jsonc`)
-- **Zero bindings by default** — no database or bucket is created until a
-  project asks for one
-- Drizzle ORM + Drizzle Kit + drizzle-zod installed, ready for D1
-- Example **server function** (`/`) — typed RPC for UI data
-- Example **API route** (`/api/hello`) — GET + POST with Zod validation
-- Tailwind v4 + Kumo (`@cloudflare/kumo`) + Phosphor icons
-- An `AGENTS.md` and skills that teach agents the patterns they get wrong
+## Payments (simulated)
 
-## Setup
+Checkout runs through **Pebble Pay**, an in-house fake processor. Only these
+cards work; any future expiry and any 3-digit CVC:
+
+| Card | Result |
+| --- | --- |
+| `4242 4242 4242 4242` | Visa, succeeds |
+| `5555 5555 5555 4444` | Mastercard, succeeds |
+| `4000 0000 0000 0002` | "Your card was declined." |
+| `4000 0000 0000 9995` | "Your card has insufficient funds." |
+
+Every other number is declined. Only brand, last 4 and expiry are stored.
+
+### Wallet: how agents buy without a human
+
+Each account has a wallet. The owner tops it up with a card, then connects an
+agent — via OAuth on `/mcp` or with an API key — and can set a **per-order** and
+**monthly** spending limit for it (on the consent screen or in Account → Agents
+& API). Agents can only pay from the wallet, can't top it up, and every
+purchase is labelled with the agent's name in the order and wallet history.
+
+Orders move from paid → processing (2 min) → shipped (10 min) → delivered
+(30 min) on their own, so cancel and refund flows can be tested.
+
+## Connect an agent
 
 ```bash
-npm i -g cf      # once per machine
-pnpm install
-pnpm dev         # http://localhost:3000
+# Claude Code
+claude mcp add --transport http pebble https://<your-host>/mcp
+# Read-only, no sign-in
+claude mcp add --transport http pebble-public https://<your-host>/mcp/public
 ```
 
-Nothing needs to be created on Cloudflare to run locally. To deploy:
+Sign-in security to test against: passwords (PBKDF2), lockout after 5 wrong
+tries for 5 minutes, optional TOTP 2FA (Account → Security), revocable
+sessions and API keys.
+
+## Develop
 
 ```bash
-cf auth login    # once
+pnpm install
+pnpm dev            # applies local D1 migrations, then http://localhost:3000
+pnpm typecheck
+pnpm build
+```
+
+Type is [Katagami](https://katagami.kevinliu.studio) (Serif for headings, Sans for
+text, Mono for keys and URLs), self-hosted from `public/fonts/katagami/` as a
+Latin subset under the SIL Open Font License (`OFL.txt` alongside).
+
+Product images were generated with Replicate (`google/nano-banana-2-lite`):
+`REPLICATE_API_TOKEN=… scripts/generate-images.sh` regenerates any missing
+image from `scripts/image-prompts.json`.
+
+## Deploy
+
+```bash
+pnpm db:migrate:prod   # apply migrations to the remote D1 database
 pnpm run deploy
 ```
 
-Before the first deploy of a real project, rename `worker.name` in
-`cloudflare.config.ts` and `name` in `package.json`.
+Bindings (`cloudflare.config.ts`): `DB` (D1 `pebble-shop-db`) and `OAUTH_KV`
+(KV, OAuth clients/grants/tokens). No Durable Objects: MCP runs statelessly with
+the Agents SDK's `createMcpHandler`, wrapped by
+`@cloudflare/workers-oauth-provider` in `src/server.ts`.
 
-## Adding a database, storage, or other bindings
-
-The template ships without bindings on purpose. Ask your agent:
-
-> add a D1 database with a `posts` table
-
-> add an R2 bucket for file uploads
-
-`AGENTS.md` and the skills in `.agents/skills/` give it the exact steps:
-create the resource with `cf`, declare it in `cloudflare.config.ts`, set up
-Drizzle, generate and apply migrations.
-
-## Scripts
-
-| script        | what it does                                              |
-| ------------- | --------------------------------------------------------- |
-| `dev`         | `cf dev` — Vite dev server on workerd, port 3000           |
-| `build`       | `cf build` — production build into `.cloudflare/output/`   |
-| `deploy`      | `cf deploy` — build, upload and deploy (`pnpm run deploy`) |
-| `typecheck`   | Regenerate binding types, then `tsc`                       |
-| `cf-typegen`  | `cf workers types` → `.cloudflare/types/index.d.ts`        |
-| `db:generate` | Generate SQL migrations from `src/db/schema.ts`            |
-| `format`      | Prettier                                                   |
-
-## Project layout
+## Layout
 
 ```
-src/
-  routes/
-    __root.tsx
-    index.tsx          # server function example
-    api/
-      hello.ts         # API route (GET + POST)
-cloudflare.config.ts   # Worker config + bindings (read by cf)
-vite.config.ts         # plugins, dev port, source maps
-drizzle.config.ts      # drizzle-kit config (used once a DB is added)
-AGENTS.md              # read this if you're an AI agent
-.agents/skills/        # step-by-step recipes for agents
+src/server.ts            worker entry: OAuth provider → MCP / Markdown / TanStack Start
+src/server/shop/         shop logic (single source of truth for every door)
+src/server/fns/          server functions for the UI
+src/server/agent/        MCP tools, consent screen, Markdown, discovery
+src/routes/api/v1/       REST API
+src/webmcp/              in-page WebMCP tools
+src/data/                catalogue (40 products) and types
+src/components/          storefront design system
+PLAN.md                  original plan (runs, scoring and traps are not built yet)
 ```
 
-## Cloudflare docs for agents
+## Not built yet (from PLAN.md)
 
-`AGENTS.md` tells agents to look Cloudflare things up rather than guess:
-first through the [Cloudflare Docs MCP server](https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/)
-if it is installed, otherwise by fetching Markdown from
-`https://developers.cloudflare.com/`. To install the MCP server:
-
-```json
-{
-  "mcpServers": {
-    "cloudflare-docs": {
-      "url": "https://docs.mcp.cloudflare.com/mcp"
-    }
-  }
-}
-```
-
-## Why AGENTS.md?
-
-TanStack Start, the Workers Vite plugin and the `cf` CLI all moved faster
-than LLM training data. Without guidance, agents generate old APIs like
-`createServerFileRoute`, mount a Hono app inside the Worker entry, write a
-`wrangler.jsonc`, or pass `env` around as a parameter. `AGENTS.md` documents
-what currently works so an agent gets the right pattern on the first try.
+Per-run isolation with tasks and scoring, traps and difficulty levels, SMS /
+magic-link / passkey / OAuth-ID sign-ins, CAPTCHA wall, leaderboard.

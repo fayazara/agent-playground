@@ -1,29 +1,21 @@
-import { defineConfig } from "cf/config"
+import { bindings, defineConfig } from "cf/config"
 
-/**
- * Cloudflare project config, read by the `cf` CLI and the Cloudflare Vite
- * plugin. This replaces wrangler.jsonc.
- *
- * The template ships with NO bindings on purpose, so a fresh project never
- * provisions a database or bucket it doesn't use. Add them to `worker.env`
- * when the project needs them (see AGENTS.md → "Adding a binding"):
- *
- *   import { bindings, defineConfig } from "cf/config"
- *
- *   env: {
- *     DB: bindings.d1({ name: "my-app-db", id: "<DATABASE_ID>" }),
- *     STORAGE: bindings.r2({ name: "my-app-storage" }),
- *   },
- */
 export default defineConfig({
+  accountId: "7e259235995e0f3d11b31545743b30a3",
   worker: {
-    name: "tanstack-start-workers-template",
+    name: "pebble-and-co",
     compatibilityDate: "2026-09-01",
     compatibilityFlags: ["nodejs_compat"],
-    entrypoint: "@tanstack/react-start/server-entry",
+    entrypoint: "src/server.ts",
     observability: {
       enabled: true,
     },
-    env: {},
+    env: {
+      DB: bindings.d1({
+        name: "pebble-shop-db",
+        id: "c392110c-000e-436d-8ac8-b571492d4d80",
+      }),
+      OAUTH_KV: bindings.kv({ id: "0fa71fa39559432ebc3ba3ef66697dc9" }),
+    },
   },
 })

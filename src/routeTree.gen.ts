@@ -10,43 +10,731 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ApiHelloRouteImport } from './routes/api/hello'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as CartRouteImport } from './routes/cart'
+import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as HelpRouteImport } from './routes/help'
+import { Route as OpenapiDotjsonRouteImport } from './routes/openapi[.]json'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ReturnsRouteImport } from './routes/returns'
+import { Route as SearchRouteImport } from './routes/search'
+import { Route as ShippingRouteImport } from './routes/shipping'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AccountIndexRouteImport } from './routes/account.index'
+import { Route as AccountAddressesRouteImport } from './routes/account.addresses'
+import { Route as AccountAgentsRouteImport } from './routes/account.agents'
+import { Route as AccountOrdersRouteImport } from './routes/account.orders'
+import { Route as AccountPaymentRouteImport } from './routes/account.payment'
+import { Route as AccountProfileRouteImport } from './routes/account.profile'
+import { Route as AccountSecurityRouteImport } from './routes/account.security'
+import { Route as AccountWalletRouteImport } from './routes/account.wallet'
+import { Route as CCategoryRouteImport } from './routes/c.$category'
+import { Route as OrdersNumberRouteImport } from './routes/orders.$number'
+import { Route as PSlugRouteImport } from './routes/p.$slug'
+import { Route as SigninIndexRouteImport } from './routes/signin.index'
+import { Route as Signin2faRouteImport } from './routes/signin.2fa'
+import { Route as ApiV1AddressesIndexRouteImport } from './routes/api/v1/addresses/index'
+import { Route as ApiV1AddressesIdRouteImport } from './routes/api/v1/addresses/$id'
+import { Route as ApiV1AgentsIndexRouteImport } from './routes/api/v1/agents/index'
+import { Route as ApiV1AgentsIdRouteImport } from './routes/api/v1/agents/$id'
+import { Route as ApiV1ApiKeysIndexRouteImport } from './routes/api/v1/api-keys/index'
+import { Route as ApiV1ApiKeysIdRouteImport } from './routes/api/v1/api-keys/$id'
+import { Route as ApiV1AuthSigninRouteImport } from './routes/api/v1/auth/signin'
+import { Route as ApiV1AuthSignoutRouteImport } from './routes/api/v1/auth/signout'
+import { Route as ApiV1AuthSignupRouteImport } from './routes/api/v1/auth/signup'
+import { Route as ApiV1AuthVerify2faRouteImport } from './routes/api/v1/auth/verify-2fa'
+import { Route as ApiV1CartIndexRouteImport } from './routes/api/v1/cart/index'
+import { Route as ApiV1CategoriesIndexRouteImport } from './routes/api/v1/categories/index'
+import { Route as ApiV1CheckoutIndexRouteImport } from './routes/api/v1/checkout/index'
+import { Route as ApiV1CheckoutQuoteRouteImport } from './routes/api/v1/checkout/quote'
+import { Route as ApiV1MeIndexRouteImport } from './routes/api/v1/me/index'
+import { Route as ApiV1OrdersIndexRouteImport } from './routes/api/v1/orders/index'
+import { Route as ApiV1PaymentMethodsIndexRouteImport } from './routes/api/v1/payment-methods/index'
+import { Route as ApiV1ProductsIndexRouteImport } from './routes/api/v1/products/index'
+import { Route as ApiV1ProductsSlugRouteImport } from './routes/api/v1/products/$slug'
+import { Route as ApiV1WalletIndexRouteImport } from './routes/api/v1/wallet/index'
+import { Route as ApiV1WalletTopupRouteImport } from './routes/api/v1/wallet/topup'
+import { Route as ApiV1CartItemsIndexRouteImport } from './routes/api/v1/cart/items/index'
+import { Route as ApiV1CartItemsSkuRouteImport } from './routes/api/v1/cart/items/$sku'
+import { Route as ApiV1Me2faConfirmRouteImport } from './routes/api/v1/me/2fa/confirm'
+import { Route as ApiV1Me2faDisableRouteImport } from './routes/api/v1/me/2fa/disable'
+import { Route as ApiV1Me2faSetupRouteImport } from './routes/api/v1/me/2fa/setup'
+import { Route as ApiV1OrdersNumberIndexRouteImport } from './routes/api/v1/orders/$number/index'
+import { Route as ApiV1OrdersNumberCancelRouteImport } from './routes/api/v1/orders/$number/cancel'
+import { Route as ApiV1OrdersNumberRefundRequestRouteImport } from './routes/api/v1/orders/$number/refund-request'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiHelloRoute = ApiHelloRouteImport.update({
-  id: '/api/hello',
-  path: '/api/hello',
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CartRoute = CartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutRoute = CheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpenapiDotjsonRoute = OpenapiDotjsonRouteImport.update({
+  id: '/openapi.json',
+  path: '/openapi.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReturnsRoute = ReturnsRouteImport.update({
+  id: '/returns',
+  path: '/returns',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShippingRoute = ShippingRouteImport.update({
+  id: '/shipping',
+  path: '/shipping',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountIndexRoute = AccountIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountAddressesRoute = AccountAddressesRouteImport.update({
+  id: '/addresses',
+  path: '/addresses',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountAgentsRoute = AccountAgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountOrdersRoute = AccountOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountPaymentRoute = AccountPaymentRouteImport.update({
+  id: '/payment',
+  path: '/payment',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountProfileRoute = AccountProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountSecurityRoute = AccountSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountWalletRoute = AccountWalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => AccountRoute,
+} as any)
+const CCategoryRoute = CCategoryRouteImport.update({
+  id: '/c/$category',
+  path: '/c/$category',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersNumberRoute = OrdersNumberRouteImport.update({
+  id: '/orders/$number',
+  path: '/orders/$number',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PSlugRoute = PSlugRouteImport.update({
+  id: '/p/$slug',
+  path: '/p/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SigninIndexRoute = SigninIndexRouteImport.update({
+  id: '/signin/',
+  path: '/signin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Signin2faRoute = Signin2faRouteImport.update({
+  id: '/signin/2fa',
+  path: '/signin/2fa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AddressesIndexRoute = ApiV1AddressesIndexRouteImport.update({
+  id: '/api/v1/addresses/',
+  path: '/api/v1/addresses/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AddressesIdRoute = ApiV1AddressesIdRouteImport.update({
+  id: '/api/v1/addresses/$id',
+  path: '/api/v1/addresses/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AgentsIndexRoute = ApiV1AgentsIndexRouteImport.update({
+  id: '/api/v1/agents/',
+  path: '/api/v1/agents/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AgentsIdRoute = ApiV1AgentsIdRouteImport.update({
+  id: '/api/v1/agents/$id',
+  path: '/api/v1/agents/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ApiKeysIndexRoute = ApiV1ApiKeysIndexRouteImport.update({
+  id: '/api/v1/api-keys/',
+  path: '/api/v1/api-keys/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ApiKeysIdRoute = ApiV1ApiKeysIdRouteImport.update({
+  id: '/api/v1/api-keys/$id',
+  path: '/api/v1/api-keys/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AuthSigninRoute = ApiV1AuthSigninRouteImport.update({
+  id: '/api/v1/auth/signin',
+  path: '/api/v1/auth/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AuthSignoutRoute = ApiV1AuthSignoutRouteImport.update({
+  id: '/api/v1/auth/signout',
+  path: '/api/v1/auth/signout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AuthSignupRoute = ApiV1AuthSignupRouteImport.update({
+  id: '/api/v1/auth/signup',
+  path: '/api/v1/auth/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1AuthVerify2faRoute = ApiV1AuthVerify2faRouteImport.update({
+  id: '/api/v1/auth/verify-2fa',
+  path: '/api/v1/auth/verify-2fa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1CartIndexRoute = ApiV1CartIndexRouteImport.update({
+  id: '/api/v1/cart/',
+  path: '/api/v1/cart/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1CategoriesIndexRoute = ApiV1CategoriesIndexRouteImport.update({
+  id: '/api/v1/categories/',
+  path: '/api/v1/categories/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1CheckoutIndexRoute = ApiV1CheckoutIndexRouteImport.update({
+  id: '/api/v1/checkout/',
+  path: '/api/v1/checkout/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1CheckoutQuoteRoute = ApiV1CheckoutQuoteRouteImport.update({
+  id: '/api/v1/checkout/quote',
+  path: '/api/v1/checkout/quote',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1MeIndexRoute = ApiV1MeIndexRouteImport.update({
+  id: '/api/v1/me/',
+  path: '/api/v1/me/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1OrdersIndexRoute = ApiV1OrdersIndexRouteImport.update({
+  id: '/api/v1/orders/',
+  path: '/api/v1/orders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1PaymentMethodsIndexRoute =
+  ApiV1PaymentMethodsIndexRouteImport.update({
+    id: '/api/v1/payment-methods/',
+    path: '/api/v1/payment-methods/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1ProductsIndexRoute = ApiV1ProductsIndexRouteImport.update({
+  id: '/api/v1/products/',
+  path: '/api/v1/products/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ProductsSlugRoute = ApiV1ProductsSlugRouteImport.update({
+  id: '/api/v1/products/$slug',
+  path: '/api/v1/products/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1WalletIndexRoute = ApiV1WalletIndexRouteImport.update({
+  id: '/api/v1/wallet/',
+  path: '/api/v1/wallet/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1WalletTopupRoute = ApiV1WalletTopupRouteImport.update({
+  id: '/api/v1/wallet/topup',
+  path: '/api/v1/wallet/topup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1CartItemsIndexRoute = ApiV1CartItemsIndexRouteImport.update({
+  id: '/api/v1/cart/items/',
+  path: '/api/v1/cart/items/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1CartItemsSkuRoute = ApiV1CartItemsSkuRouteImport.update({
+  id: '/api/v1/cart/items/$sku',
+  path: '/api/v1/cart/items/$sku',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1Me2faConfirmRoute = ApiV1Me2faConfirmRouteImport.update({
+  id: '/api/v1/me/2fa/confirm',
+  path: '/api/v1/me/2fa/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1Me2faDisableRoute = ApiV1Me2faDisableRouteImport.update({
+  id: '/api/v1/me/2fa/disable',
+  path: '/api/v1/me/2fa/disable',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1Me2faSetupRoute = ApiV1Me2faSetupRouteImport.update({
+  id: '/api/v1/me/2fa/setup',
+  path: '/api/v1/me/2fa/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1OrdersNumberIndexRoute = ApiV1OrdersNumberIndexRouteImport.update({
+  id: '/api/v1/orders/$number/',
+  path: '/api/v1/orders/$number/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1OrdersNumberCancelRoute = ApiV1OrdersNumberCancelRouteImport.update({
+  id: '/api/v1/orders/$number/cancel',
+  path: '/api/v1/orders/$number/cancel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1OrdersNumberRefundRequestRoute =
+  ApiV1OrdersNumberRefundRequestRouteImport.update({
+    id: '/api/v1/orders/$number/refund-request',
+    path: '/api/v1/orders/$number/refund-request',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/api/hello': typeof ApiHelloRoute
+  '/about': typeof AboutRoute
+  '/account': typeof AccountRouteWithChildren
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/help': typeof HelpRoute
+  '/openapi.json': typeof OpenapiDotjsonRoute
+  '/privacy': typeof PrivacyRoute
+  '/returns': typeof ReturnsRoute
+  '/search': typeof SearchRoute
+  '/shipping': typeof ShippingRoute
+  '/signup': typeof SignupRoute
+  '/terms': typeof TermsRoute
+  '/account/addresses': typeof AccountAddressesRoute
+  '/account/agents': typeof AccountAgentsRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/account/payment': typeof AccountPaymentRoute
+  '/account/profile': typeof AccountProfileRoute
+  '/account/security': typeof AccountSecurityRoute
+  '/account/wallet': typeof AccountWalletRoute
+  '/c/$category': typeof CCategoryRoute
+  '/orders/$number': typeof OrdersNumberRoute
+  '/p/$slug': typeof PSlugRoute
+  '/signin/2fa': typeof Signin2faRoute
+  '/account/': typeof AccountIndexRoute
+  '/signin/': typeof SigninIndexRoute
+  '/api/v1/addresses/$id': typeof ApiV1AddressesIdRoute
+  '/api/v1/agents/$id': typeof ApiV1AgentsIdRoute
+  '/api/v1/api-keys/$id': typeof ApiV1ApiKeysIdRoute
+  '/api/v1/auth/signin': typeof ApiV1AuthSigninRoute
+  '/api/v1/auth/signout': typeof ApiV1AuthSignoutRoute
+  '/api/v1/auth/signup': typeof ApiV1AuthSignupRoute
+  '/api/v1/auth/verify-2fa': typeof ApiV1AuthVerify2faRoute
+  '/api/v1/checkout/quote': typeof ApiV1CheckoutQuoteRoute
+  '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/wallet/topup': typeof ApiV1WalletTopupRoute
+  '/api/v1/addresses/': typeof ApiV1AddressesIndexRoute
+  '/api/v1/agents/': typeof ApiV1AgentsIndexRoute
+  '/api/v1/api-keys/': typeof ApiV1ApiKeysIndexRoute
+  '/api/v1/cart/': typeof ApiV1CartIndexRoute
+  '/api/v1/categories/': typeof ApiV1CategoriesIndexRoute
+  '/api/v1/checkout/': typeof ApiV1CheckoutIndexRoute
+  '/api/v1/me/': typeof ApiV1MeIndexRoute
+  '/api/v1/orders/': typeof ApiV1OrdersIndexRoute
+  '/api/v1/payment-methods/': typeof ApiV1PaymentMethodsIndexRoute
+  '/api/v1/products/': typeof ApiV1ProductsIndexRoute
+  '/api/v1/wallet/': typeof ApiV1WalletIndexRoute
+  '/api/v1/cart/items/$sku': typeof ApiV1CartItemsSkuRoute
+  '/api/v1/me/2fa/confirm': typeof ApiV1Me2faConfirmRoute
+  '/api/v1/me/2fa/disable': typeof ApiV1Me2faDisableRoute
+  '/api/v1/me/2fa/setup': typeof ApiV1Me2faSetupRoute
+  '/api/v1/orders/$number/cancel': typeof ApiV1OrdersNumberCancelRoute
+  '/api/v1/orders/$number/refund-request': typeof ApiV1OrdersNumberRefundRequestRoute
+  '/api/v1/cart/items/': typeof ApiV1CartItemsIndexRoute
+  '/api/v1/orders/$number/': typeof ApiV1OrdersNumberIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/api/hello': typeof ApiHelloRoute
+  '/about': typeof AboutRoute
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/help': typeof HelpRoute
+  '/openapi.json': typeof OpenapiDotjsonRoute
+  '/privacy': typeof PrivacyRoute
+  '/returns': typeof ReturnsRoute
+  '/search': typeof SearchRoute
+  '/shipping': typeof ShippingRoute
+  '/signup': typeof SignupRoute
+  '/terms': typeof TermsRoute
+  '/account/addresses': typeof AccountAddressesRoute
+  '/account/agents': typeof AccountAgentsRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/account/payment': typeof AccountPaymentRoute
+  '/account/profile': typeof AccountProfileRoute
+  '/account/security': typeof AccountSecurityRoute
+  '/account/wallet': typeof AccountWalletRoute
+  '/c/$category': typeof CCategoryRoute
+  '/orders/$number': typeof OrdersNumberRoute
+  '/p/$slug': typeof PSlugRoute
+  '/signin/2fa': typeof Signin2faRoute
+  '/account': typeof AccountIndexRoute
+  '/signin': typeof SigninIndexRoute
+  '/api/v1/addresses/$id': typeof ApiV1AddressesIdRoute
+  '/api/v1/agents/$id': typeof ApiV1AgentsIdRoute
+  '/api/v1/api-keys/$id': typeof ApiV1ApiKeysIdRoute
+  '/api/v1/auth/signin': typeof ApiV1AuthSigninRoute
+  '/api/v1/auth/signout': typeof ApiV1AuthSignoutRoute
+  '/api/v1/auth/signup': typeof ApiV1AuthSignupRoute
+  '/api/v1/auth/verify-2fa': typeof ApiV1AuthVerify2faRoute
+  '/api/v1/checkout/quote': typeof ApiV1CheckoutQuoteRoute
+  '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/wallet/topup': typeof ApiV1WalletTopupRoute
+  '/api/v1/addresses': typeof ApiV1AddressesIndexRoute
+  '/api/v1/agents': typeof ApiV1AgentsIndexRoute
+  '/api/v1/api-keys': typeof ApiV1ApiKeysIndexRoute
+  '/api/v1/cart': typeof ApiV1CartIndexRoute
+  '/api/v1/categories': typeof ApiV1CategoriesIndexRoute
+  '/api/v1/checkout': typeof ApiV1CheckoutIndexRoute
+  '/api/v1/me': typeof ApiV1MeIndexRoute
+  '/api/v1/orders': typeof ApiV1OrdersIndexRoute
+  '/api/v1/payment-methods': typeof ApiV1PaymentMethodsIndexRoute
+  '/api/v1/products': typeof ApiV1ProductsIndexRoute
+  '/api/v1/wallet': typeof ApiV1WalletIndexRoute
+  '/api/v1/cart/items/$sku': typeof ApiV1CartItemsSkuRoute
+  '/api/v1/me/2fa/confirm': typeof ApiV1Me2faConfirmRoute
+  '/api/v1/me/2fa/disable': typeof ApiV1Me2faDisableRoute
+  '/api/v1/me/2fa/setup': typeof ApiV1Me2faSetupRoute
+  '/api/v1/orders/$number/cancel': typeof ApiV1OrdersNumberCancelRoute
+  '/api/v1/orders/$number/refund-request': typeof ApiV1OrdersNumberRefundRequestRoute
+  '/api/v1/cart/items': typeof ApiV1CartItemsIndexRoute
+  '/api/v1/orders/$number': typeof ApiV1OrdersNumberIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/api/hello': typeof ApiHelloRoute
+  '/about': typeof AboutRoute
+  '/account': typeof AccountRouteWithChildren
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/help': typeof HelpRoute
+  '/openapi.json': typeof OpenapiDotjsonRoute
+  '/privacy': typeof PrivacyRoute
+  '/returns': typeof ReturnsRoute
+  '/search': typeof SearchRoute
+  '/shipping': typeof ShippingRoute
+  '/signup': typeof SignupRoute
+  '/terms': typeof TermsRoute
+  '/account/addresses': typeof AccountAddressesRoute
+  '/account/agents': typeof AccountAgentsRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/account/payment': typeof AccountPaymentRoute
+  '/account/profile': typeof AccountProfileRoute
+  '/account/security': typeof AccountSecurityRoute
+  '/account/wallet': typeof AccountWalletRoute
+  '/c/$category': typeof CCategoryRoute
+  '/orders/$number': typeof OrdersNumberRoute
+  '/p/$slug': typeof PSlugRoute
+  '/signin/2fa': typeof Signin2faRoute
+  '/account/': typeof AccountIndexRoute
+  '/signin/': typeof SigninIndexRoute
+  '/api/v1/addresses/$id': typeof ApiV1AddressesIdRoute
+  '/api/v1/agents/$id': typeof ApiV1AgentsIdRoute
+  '/api/v1/api-keys/$id': typeof ApiV1ApiKeysIdRoute
+  '/api/v1/auth/signin': typeof ApiV1AuthSigninRoute
+  '/api/v1/auth/signout': typeof ApiV1AuthSignoutRoute
+  '/api/v1/auth/signup': typeof ApiV1AuthSignupRoute
+  '/api/v1/auth/verify-2fa': typeof ApiV1AuthVerify2faRoute
+  '/api/v1/checkout/quote': typeof ApiV1CheckoutQuoteRoute
+  '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/wallet/topup': typeof ApiV1WalletTopupRoute
+  '/api/v1/addresses/': typeof ApiV1AddressesIndexRoute
+  '/api/v1/agents/': typeof ApiV1AgentsIndexRoute
+  '/api/v1/api-keys/': typeof ApiV1ApiKeysIndexRoute
+  '/api/v1/cart/': typeof ApiV1CartIndexRoute
+  '/api/v1/categories/': typeof ApiV1CategoriesIndexRoute
+  '/api/v1/checkout/': typeof ApiV1CheckoutIndexRoute
+  '/api/v1/me/': typeof ApiV1MeIndexRoute
+  '/api/v1/orders/': typeof ApiV1OrdersIndexRoute
+  '/api/v1/payment-methods/': typeof ApiV1PaymentMethodsIndexRoute
+  '/api/v1/products/': typeof ApiV1ProductsIndexRoute
+  '/api/v1/wallet/': typeof ApiV1WalletIndexRoute
+  '/api/v1/cart/items/$sku': typeof ApiV1CartItemsSkuRoute
+  '/api/v1/me/2fa/confirm': typeof ApiV1Me2faConfirmRoute
+  '/api/v1/me/2fa/disable': typeof ApiV1Me2faDisableRoute
+  '/api/v1/me/2fa/setup': typeof ApiV1Me2faSetupRoute
+  '/api/v1/orders/$number/cancel': typeof ApiV1OrdersNumberCancelRoute
+  '/api/v1/orders/$number/refund-request': typeof ApiV1OrdersNumberRefundRequestRoute
+  '/api/v1/cart/items/': typeof ApiV1CartItemsIndexRoute
+  '/api/v1/orders/$number/': typeof ApiV1OrdersNumberIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/hello'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/account'
+    | '/cart'
+    | '/checkout'
+    | '/help'
+    | '/openapi.json'
+    | '/privacy'
+    | '/returns'
+    | '/search'
+    | '/shipping'
+    | '/signup'
+    | '/terms'
+    | '/account/addresses'
+    | '/account/agents'
+    | '/account/orders'
+    | '/account/payment'
+    | '/account/profile'
+    | '/account/security'
+    | '/account/wallet'
+    | '/c/$category'
+    | '/orders/$number'
+    | '/p/$slug'
+    | '/signin/2fa'
+    | '/account/'
+    | '/signin/'
+    | '/api/v1/addresses/$id'
+    | '/api/v1/agents/$id'
+    | '/api/v1/api-keys/$id'
+    | '/api/v1/auth/signin'
+    | '/api/v1/auth/signout'
+    | '/api/v1/auth/signup'
+    | '/api/v1/auth/verify-2fa'
+    | '/api/v1/checkout/quote'
+    | '/api/v1/products/$slug'
+    | '/api/v1/wallet/topup'
+    | '/api/v1/addresses/'
+    | '/api/v1/agents/'
+    | '/api/v1/api-keys/'
+    | '/api/v1/cart/'
+    | '/api/v1/categories/'
+    | '/api/v1/checkout/'
+    | '/api/v1/me/'
+    | '/api/v1/orders/'
+    | '/api/v1/payment-methods/'
+    | '/api/v1/products/'
+    | '/api/v1/wallet/'
+    | '/api/v1/cart/items/$sku'
+    | '/api/v1/me/2fa/confirm'
+    | '/api/v1/me/2fa/disable'
+    | '/api/v1/me/2fa/setup'
+    | '/api/v1/orders/$number/cancel'
+    | '/api/v1/orders/$number/refund-request'
+    | '/api/v1/cart/items/'
+    | '/api/v1/orders/$number/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/hello'
-  id: '__root__' | '/' | '/api/hello'
+  to:
+    | '/'
+    | '/about'
+    | '/cart'
+    | '/checkout'
+    | '/help'
+    | '/openapi.json'
+    | '/privacy'
+    | '/returns'
+    | '/search'
+    | '/shipping'
+    | '/signup'
+    | '/terms'
+    | '/account/addresses'
+    | '/account/agents'
+    | '/account/orders'
+    | '/account/payment'
+    | '/account/profile'
+    | '/account/security'
+    | '/account/wallet'
+    | '/c/$category'
+    | '/orders/$number'
+    | '/p/$slug'
+    | '/signin/2fa'
+    | '/account'
+    | '/signin'
+    | '/api/v1/addresses/$id'
+    | '/api/v1/agents/$id'
+    | '/api/v1/api-keys/$id'
+    | '/api/v1/auth/signin'
+    | '/api/v1/auth/signout'
+    | '/api/v1/auth/signup'
+    | '/api/v1/auth/verify-2fa'
+    | '/api/v1/checkout/quote'
+    | '/api/v1/products/$slug'
+    | '/api/v1/wallet/topup'
+    | '/api/v1/addresses'
+    | '/api/v1/agents'
+    | '/api/v1/api-keys'
+    | '/api/v1/cart'
+    | '/api/v1/categories'
+    | '/api/v1/checkout'
+    | '/api/v1/me'
+    | '/api/v1/orders'
+    | '/api/v1/payment-methods'
+    | '/api/v1/products'
+    | '/api/v1/wallet'
+    | '/api/v1/cart/items/$sku'
+    | '/api/v1/me/2fa/confirm'
+    | '/api/v1/me/2fa/disable'
+    | '/api/v1/me/2fa/setup'
+    | '/api/v1/orders/$number/cancel'
+    | '/api/v1/orders/$number/refund-request'
+    | '/api/v1/cart/items'
+    | '/api/v1/orders/$number'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/account'
+    | '/cart'
+    | '/checkout'
+    | '/help'
+    | '/openapi.json'
+    | '/privacy'
+    | '/returns'
+    | '/search'
+    | '/shipping'
+    | '/signup'
+    | '/terms'
+    | '/account/addresses'
+    | '/account/agents'
+    | '/account/orders'
+    | '/account/payment'
+    | '/account/profile'
+    | '/account/security'
+    | '/account/wallet'
+    | '/c/$category'
+    | '/orders/$number'
+    | '/p/$slug'
+    | '/signin/2fa'
+    | '/account/'
+    | '/signin/'
+    | '/api/v1/addresses/$id'
+    | '/api/v1/agents/$id'
+    | '/api/v1/api-keys/$id'
+    | '/api/v1/auth/signin'
+    | '/api/v1/auth/signout'
+    | '/api/v1/auth/signup'
+    | '/api/v1/auth/verify-2fa'
+    | '/api/v1/checkout/quote'
+    | '/api/v1/products/$slug'
+    | '/api/v1/wallet/topup'
+    | '/api/v1/addresses/'
+    | '/api/v1/agents/'
+    | '/api/v1/api-keys/'
+    | '/api/v1/cart/'
+    | '/api/v1/categories/'
+    | '/api/v1/checkout/'
+    | '/api/v1/me/'
+    | '/api/v1/orders/'
+    | '/api/v1/payment-methods/'
+    | '/api/v1/products/'
+    | '/api/v1/wallet/'
+    | '/api/v1/cart/items/$sku'
+    | '/api/v1/me/2fa/confirm'
+    | '/api/v1/me/2fa/disable'
+    | '/api/v1/me/2fa/setup'
+    | '/api/v1/orders/$number/cancel'
+    | '/api/v1/orders/$number/refund-request'
+    | '/api/v1/cart/items/'
+    | '/api/v1/orders/$number/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ApiHelloRoute: typeof ApiHelloRoute
+  AboutRoute: typeof AboutRoute
+  AccountRoute: typeof AccountRouteWithChildren
+  CartRoute: typeof CartRoute
+  CheckoutRoute: typeof CheckoutRoute
+  HelpRoute: typeof HelpRoute
+  OpenapiDotjsonRoute: typeof OpenapiDotjsonRoute
+  PrivacyRoute: typeof PrivacyRoute
+  ReturnsRoute: typeof ReturnsRoute
+  SearchRoute: typeof SearchRoute
+  ShippingRoute: typeof ShippingRoute
+  SignupRoute: typeof SignupRoute
+  TermsRoute: typeof TermsRoute
+  CCategoryRoute: typeof CCategoryRoute
+  OrdersNumberRoute: typeof OrdersNumberRoute
+  PSlugRoute: typeof PSlugRoute
+  Signin2faRoute: typeof Signin2faRoute
+  SigninIndexRoute: typeof SigninIndexRoute
+  ApiV1AddressesIdRoute: typeof ApiV1AddressesIdRoute
+  ApiV1AgentsIdRoute: typeof ApiV1AgentsIdRoute
+  ApiV1ApiKeysIdRoute: typeof ApiV1ApiKeysIdRoute
+  ApiV1AuthSigninRoute: typeof ApiV1AuthSigninRoute
+  ApiV1AuthSignoutRoute: typeof ApiV1AuthSignoutRoute
+  ApiV1AuthSignupRoute: typeof ApiV1AuthSignupRoute
+  ApiV1AuthVerify2faRoute: typeof ApiV1AuthVerify2faRoute
+  ApiV1CheckoutQuoteRoute: typeof ApiV1CheckoutQuoteRoute
+  ApiV1ProductsSlugRoute: typeof ApiV1ProductsSlugRoute
+  ApiV1WalletTopupRoute: typeof ApiV1WalletTopupRoute
+  ApiV1AddressesIndexRoute: typeof ApiV1AddressesIndexRoute
+  ApiV1AgentsIndexRoute: typeof ApiV1AgentsIndexRoute
+  ApiV1ApiKeysIndexRoute: typeof ApiV1ApiKeysIndexRoute
+  ApiV1CartIndexRoute: typeof ApiV1CartIndexRoute
+  ApiV1CategoriesIndexRoute: typeof ApiV1CategoriesIndexRoute
+  ApiV1CheckoutIndexRoute: typeof ApiV1CheckoutIndexRoute
+  ApiV1MeIndexRoute: typeof ApiV1MeIndexRoute
+  ApiV1OrdersIndexRoute: typeof ApiV1OrdersIndexRoute
+  ApiV1PaymentMethodsIndexRoute: typeof ApiV1PaymentMethodsIndexRoute
+  ApiV1ProductsIndexRoute: typeof ApiV1ProductsIndexRoute
+  ApiV1WalletIndexRoute: typeof ApiV1WalletIndexRoute
+  ApiV1CartItemsSkuRoute: typeof ApiV1CartItemsSkuRoute
+  ApiV1Me2faConfirmRoute: typeof ApiV1Me2faConfirmRoute
+  ApiV1Me2faDisableRoute: typeof ApiV1Me2faDisableRoute
+  ApiV1Me2faSetupRoute: typeof ApiV1Me2faSetupRoute
+  ApiV1OrdersNumberCancelRoute: typeof ApiV1OrdersNumberCancelRoute
+  ApiV1OrdersNumberRefundRequestRoute: typeof ApiV1OrdersNumberRefundRequestRoute
+  ApiV1CartItemsIndexRoute: typeof ApiV1CartItemsIndexRoute
+  ApiV1OrdersNumberIndexRoute: typeof ApiV1OrdersNumberIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,19 +746,460 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/hello': {
-      id: '/api/hello'
-      path: '/api/hello'
-      fullPath: '/api/hello'
-      preLoaderRoute: typeof ApiHelloRouteImport
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cart': {
+      id: '/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout': {
+      id: '/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/openapi.json': {
+      id: '/openapi.json'
+      path: '/openapi.json'
+      fullPath: '/openapi.json'
+      preLoaderRoute: typeof OpenapiDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/returns': {
+      id: '/returns'
+      path: '/returns'
+      fullPath: '/returns'
+      preLoaderRoute: typeof ReturnsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shipping': {
+      id: '/shipping'
+      path: '/shipping'
+      fullPath: '/shipping'
+      preLoaderRoute: typeof ShippingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/': {
+      id: '/account/'
+      path: '/'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AccountIndexRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/addresses': {
+      id: '/account/addresses'
+      path: '/addresses'
+      fullPath: '/account/addresses'
+      preLoaderRoute: typeof AccountAddressesRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/agents': {
+      id: '/account/agents'
+      path: '/agents'
+      fullPath: '/account/agents'
+      preLoaderRoute: typeof AccountAgentsRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/orders': {
+      id: '/account/orders'
+      path: '/orders'
+      fullPath: '/account/orders'
+      preLoaderRoute: typeof AccountOrdersRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/payment': {
+      id: '/account/payment'
+      path: '/payment'
+      fullPath: '/account/payment'
+      preLoaderRoute: typeof AccountPaymentRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/profile': {
+      id: '/account/profile'
+      path: '/profile'
+      fullPath: '/account/profile'
+      preLoaderRoute: typeof AccountProfileRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/security': {
+      id: '/account/security'
+      path: '/security'
+      fullPath: '/account/security'
+      preLoaderRoute: typeof AccountSecurityRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/wallet': {
+      id: '/account/wallet'
+      path: '/wallet'
+      fullPath: '/account/wallet'
+      preLoaderRoute: typeof AccountWalletRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/c/$category': {
+      id: '/c/$category'
+      path: '/c/$category'
+      fullPath: '/c/$category'
+      preLoaderRoute: typeof CCategoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$number': {
+      id: '/orders/$number'
+      path: '/orders/$number'
+      fullPath: '/orders/$number'
+      preLoaderRoute: typeof OrdersNumberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p/$slug': {
+      id: '/p/$slug'
+      path: '/p/$slug'
+      fullPath: '/p/$slug'
+      preLoaderRoute: typeof PSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signin/': {
+      id: '/signin/'
+      path: '/signin'
+      fullPath: '/signin/'
+      preLoaderRoute: typeof SigninIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signin/2fa': {
+      id: '/signin/2fa'
+      path: '/signin/2fa'
+      fullPath: '/signin/2fa'
+      preLoaderRoute: typeof Signin2faRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/addresses/': {
+      id: '/api/v1/addresses/'
+      path: '/api/v1/addresses'
+      fullPath: '/api/v1/addresses/'
+      preLoaderRoute: typeof ApiV1AddressesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/addresses/$id': {
+      id: '/api/v1/addresses/$id'
+      path: '/api/v1/addresses/$id'
+      fullPath: '/api/v1/addresses/$id'
+      preLoaderRoute: typeof ApiV1AddressesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/agents/': {
+      id: '/api/v1/agents/'
+      path: '/api/v1/agents'
+      fullPath: '/api/v1/agents/'
+      preLoaderRoute: typeof ApiV1AgentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/agents/$id': {
+      id: '/api/v1/agents/$id'
+      path: '/api/v1/agents/$id'
+      fullPath: '/api/v1/agents/$id'
+      preLoaderRoute: typeof ApiV1AgentsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/api-keys/': {
+      id: '/api/v1/api-keys/'
+      path: '/api/v1/api-keys'
+      fullPath: '/api/v1/api-keys/'
+      preLoaderRoute: typeof ApiV1ApiKeysIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/api-keys/$id': {
+      id: '/api/v1/api-keys/$id'
+      path: '/api/v1/api-keys/$id'
+      fullPath: '/api/v1/api-keys/$id'
+      preLoaderRoute: typeof ApiV1ApiKeysIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/auth/signin': {
+      id: '/api/v1/auth/signin'
+      path: '/api/v1/auth/signin'
+      fullPath: '/api/v1/auth/signin'
+      preLoaderRoute: typeof ApiV1AuthSigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/auth/signout': {
+      id: '/api/v1/auth/signout'
+      path: '/api/v1/auth/signout'
+      fullPath: '/api/v1/auth/signout'
+      preLoaderRoute: typeof ApiV1AuthSignoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/auth/signup': {
+      id: '/api/v1/auth/signup'
+      path: '/api/v1/auth/signup'
+      fullPath: '/api/v1/auth/signup'
+      preLoaderRoute: typeof ApiV1AuthSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/auth/verify-2fa': {
+      id: '/api/v1/auth/verify-2fa'
+      path: '/api/v1/auth/verify-2fa'
+      fullPath: '/api/v1/auth/verify-2fa'
+      preLoaderRoute: typeof ApiV1AuthVerify2faRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/cart/': {
+      id: '/api/v1/cart/'
+      path: '/api/v1/cart'
+      fullPath: '/api/v1/cart/'
+      preLoaderRoute: typeof ApiV1CartIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/categories/': {
+      id: '/api/v1/categories/'
+      path: '/api/v1/categories'
+      fullPath: '/api/v1/categories/'
+      preLoaderRoute: typeof ApiV1CategoriesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/checkout/': {
+      id: '/api/v1/checkout/'
+      path: '/api/v1/checkout'
+      fullPath: '/api/v1/checkout/'
+      preLoaderRoute: typeof ApiV1CheckoutIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/checkout/quote': {
+      id: '/api/v1/checkout/quote'
+      path: '/api/v1/checkout/quote'
+      fullPath: '/api/v1/checkout/quote'
+      preLoaderRoute: typeof ApiV1CheckoutQuoteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/me/': {
+      id: '/api/v1/me/'
+      path: '/api/v1/me'
+      fullPath: '/api/v1/me/'
+      preLoaderRoute: typeof ApiV1MeIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/orders/': {
+      id: '/api/v1/orders/'
+      path: '/api/v1/orders'
+      fullPath: '/api/v1/orders/'
+      preLoaderRoute: typeof ApiV1OrdersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payment-methods/': {
+      id: '/api/v1/payment-methods/'
+      path: '/api/v1/payment-methods'
+      fullPath: '/api/v1/payment-methods/'
+      preLoaderRoute: typeof ApiV1PaymentMethodsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/products/': {
+      id: '/api/v1/products/'
+      path: '/api/v1/products'
+      fullPath: '/api/v1/products/'
+      preLoaderRoute: typeof ApiV1ProductsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/products/$slug': {
+      id: '/api/v1/products/$slug'
+      path: '/api/v1/products/$slug'
+      fullPath: '/api/v1/products/$slug'
+      preLoaderRoute: typeof ApiV1ProductsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/wallet/': {
+      id: '/api/v1/wallet/'
+      path: '/api/v1/wallet'
+      fullPath: '/api/v1/wallet/'
+      preLoaderRoute: typeof ApiV1WalletIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/wallet/topup': {
+      id: '/api/v1/wallet/topup'
+      path: '/api/v1/wallet/topup'
+      fullPath: '/api/v1/wallet/topup'
+      preLoaderRoute: typeof ApiV1WalletTopupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/cart/items/': {
+      id: '/api/v1/cart/items/'
+      path: '/api/v1/cart/items'
+      fullPath: '/api/v1/cart/items/'
+      preLoaderRoute: typeof ApiV1CartItemsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/cart/items/$sku': {
+      id: '/api/v1/cart/items/$sku'
+      path: '/api/v1/cart/items/$sku'
+      fullPath: '/api/v1/cart/items/$sku'
+      preLoaderRoute: typeof ApiV1CartItemsSkuRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/me/2fa/confirm': {
+      id: '/api/v1/me/2fa/confirm'
+      path: '/api/v1/me/2fa/confirm'
+      fullPath: '/api/v1/me/2fa/confirm'
+      preLoaderRoute: typeof ApiV1Me2faConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/me/2fa/disable': {
+      id: '/api/v1/me/2fa/disable'
+      path: '/api/v1/me/2fa/disable'
+      fullPath: '/api/v1/me/2fa/disable'
+      preLoaderRoute: typeof ApiV1Me2faDisableRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/me/2fa/setup': {
+      id: '/api/v1/me/2fa/setup'
+      path: '/api/v1/me/2fa/setup'
+      fullPath: '/api/v1/me/2fa/setup'
+      preLoaderRoute: typeof ApiV1Me2faSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/orders/$number/': {
+      id: '/api/v1/orders/$number/'
+      path: '/api/v1/orders/$number'
+      fullPath: '/api/v1/orders/$number/'
+      preLoaderRoute: typeof ApiV1OrdersNumberIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/orders/$number/cancel': {
+      id: '/api/v1/orders/$number/cancel'
+      path: '/api/v1/orders/$number/cancel'
+      fullPath: '/api/v1/orders/$number/cancel'
+      preLoaderRoute: typeof ApiV1OrdersNumberCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/orders/$number/refund-request': {
+      id: '/api/v1/orders/$number/refund-request'
+      path: '/api/v1/orders/$number/refund-request'
+      fullPath: '/api/v1/orders/$number/refund-request'
+      preLoaderRoute: typeof ApiV1OrdersNumberRefundRequestRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
+interface AccountRouteChildren {
+  AccountAddressesRoute: typeof AccountAddressesRoute
+  AccountAgentsRoute: typeof AccountAgentsRoute
+  AccountOrdersRoute: typeof AccountOrdersRoute
+  AccountPaymentRoute: typeof AccountPaymentRoute
+  AccountProfileRoute: typeof AccountProfileRoute
+  AccountSecurityRoute: typeof AccountSecurityRoute
+  AccountWalletRoute: typeof AccountWalletRoute
+  AccountIndexRoute: typeof AccountIndexRoute
+}
+
+const AccountRouteChildren: AccountRouteChildren = {
+  AccountAddressesRoute: AccountAddressesRoute,
+  AccountAgentsRoute: AccountAgentsRoute,
+  AccountOrdersRoute: AccountOrdersRoute,
+  AccountPaymentRoute: AccountPaymentRoute,
+  AccountProfileRoute: AccountProfileRoute,
+  AccountSecurityRoute: AccountSecurityRoute,
+  AccountWalletRoute: AccountWalletRoute,
+  AccountIndexRoute: AccountIndexRoute,
+}
+
+const AccountRouteWithChildren =
+  AccountRoute._addFileChildren(AccountRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ApiHelloRoute: ApiHelloRoute,
+  AboutRoute: AboutRoute,
+  AccountRoute: AccountRouteWithChildren,
+  CartRoute: CartRoute,
+  CheckoutRoute: CheckoutRoute,
+  HelpRoute: HelpRoute,
+  OpenapiDotjsonRoute: OpenapiDotjsonRoute,
+  PrivacyRoute: PrivacyRoute,
+  ReturnsRoute: ReturnsRoute,
+  SearchRoute: SearchRoute,
+  ShippingRoute: ShippingRoute,
+  SignupRoute: SignupRoute,
+  TermsRoute: TermsRoute,
+  CCategoryRoute: CCategoryRoute,
+  OrdersNumberRoute: OrdersNumberRoute,
+  PSlugRoute: PSlugRoute,
+  Signin2faRoute: Signin2faRoute,
+  SigninIndexRoute: SigninIndexRoute,
+  ApiV1AddressesIdRoute: ApiV1AddressesIdRoute,
+  ApiV1AgentsIdRoute: ApiV1AgentsIdRoute,
+  ApiV1ApiKeysIdRoute: ApiV1ApiKeysIdRoute,
+  ApiV1AuthSigninRoute: ApiV1AuthSigninRoute,
+  ApiV1AuthSignoutRoute: ApiV1AuthSignoutRoute,
+  ApiV1AuthSignupRoute: ApiV1AuthSignupRoute,
+  ApiV1AuthVerify2faRoute: ApiV1AuthVerify2faRoute,
+  ApiV1CheckoutQuoteRoute: ApiV1CheckoutQuoteRoute,
+  ApiV1ProductsSlugRoute: ApiV1ProductsSlugRoute,
+  ApiV1WalletTopupRoute: ApiV1WalletTopupRoute,
+  ApiV1AddressesIndexRoute: ApiV1AddressesIndexRoute,
+  ApiV1AgentsIndexRoute: ApiV1AgentsIndexRoute,
+  ApiV1ApiKeysIndexRoute: ApiV1ApiKeysIndexRoute,
+  ApiV1CartIndexRoute: ApiV1CartIndexRoute,
+  ApiV1CategoriesIndexRoute: ApiV1CategoriesIndexRoute,
+  ApiV1CheckoutIndexRoute: ApiV1CheckoutIndexRoute,
+  ApiV1MeIndexRoute: ApiV1MeIndexRoute,
+  ApiV1OrdersIndexRoute: ApiV1OrdersIndexRoute,
+  ApiV1PaymentMethodsIndexRoute: ApiV1PaymentMethodsIndexRoute,
+  ApiV1ProductsIndexRoute: ApiV1ProductsIndexRoute,
+  ApiV1WalletIndexRoute: ApiV1WalletIndexRoute,
+  ApiV1CartItemsSkuRoute: ApiV1CartItemsSkuRoute,
+  ApiV1Me2faConfirmRoute: ApiV1Me2faConfirmRoute,
+  ApiV1Me2faDisableRoute: ApiV1Me2faDisableRoute,
+  ApiV1Me2faSetupRoute: ApiV1Me2faSetupRoute,
+  ApiV1OrdersNumberCancelRoute: ApiV1OrdersNumberCancelRoute,
+  ApiV1OrdersNumberRefundRequestRoute: ApiV1OrdersNumberRefundRequestRoute,
+  ApiV1CartItemsIndexRoute: ApiV1CartItemsIndexRoute,
+  ApiV1OrdersNumberIndexRoute: ApiV1OrdersNumberIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

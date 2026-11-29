@@ -1,0 +1,197 @@
+import { and, desc, eq, sql } from "drizzle-orm"
+import { db } from "@/db"
+import {
+  orderItems,
+  orders,
+  refundRequests,
+  stockAdjustments,
+  walletTransactions,
+  wallets,
+} from "@/db/schema"
+import { newId, ShopError } from "./errors"
+import { ensureWallet } from "./wallet"
+import type { Actor, ShippingAddress } from "./types"
+
+export type OrderStatus = "paid" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded"
+
+const MIN = 60_000
+
+/** Orders move forward on their own: paid, processing after 2 min, shipped after 10, delivered after 30. */
+function statusByAge(current: string, createdAt: number): string {
+  if (!["paid", "processing", "shipped"].includes(current)) return current
+  const age = Date.now() - createdAt
+  if (age >= 30 * MIN) return "delivered"
+  if (age >= 10 * MIN) return "shipped"
+  if (age >= 2 * MIN) return "processing"
+  return "paid"
+}
+
+type OrderRow = typeof orders.$inferSelect
+
+async function syncStatus(row: OrderRow): Promise<OrderRow> {
+  const next = statusByAge(row.status, row.createdAt)
+  if (next === row.status) return row
+  await db.update(orders).set({ status: next, updatedAt: Date.now() }).where(eq(orders.id, row.id))
+  return { ...row, status: next }
+}
+
+export const SHIPPING_LABELS: Record<string, string> = {
+  standard: "Standard delivery",
+  express: "Express delivery",
+}
+
+const iso = (ms: number) => new Date(ms).toISOString()
+
+export async function toOrderView(row: OrderRow) {
+  const r = await syncStatus(row)
+  const items = await db.select().from(orderItems).where(eq(orderItems.orderId, r.id)).all()
+  const requests = await db.select().from(refundRequests).where(eq(refundRequests.orderId, r.id)).all()
+  return {
+    number: r.number,
+    status: r.status as OrderStatus,
+    createdAt: iso(r.createdAt),
+    updatedAt: iso(r.updatedAt),
+    items: items.map((i) => ({
+      sku: i.sku,
+      productSlug: i.productSlug,
+      name: i.name,
+      options: i.options as Record<string, string>,
+      unitPrice: i.unitPrice,
+      qty: i.qty,
+      lineTotal: i.unitPrice * i.qty,
+      image: i.image,
+    })),
+    itemCount: items.reduce((n, i) => n + i.qty, 0),
+    subtotal: r.subtotal,
+    shippingMethod: { id: r.shippingMethod, label: SHIPPING_LABELS[r.shippingMethod] ?? r.shippingMethod },
+    shippingCost: r.shippingCost,
+    tax: r.tax,
+    total: r.total,
+    paidWith: r.paidWith as "card" | "wallet",
+    payment: r.paidWith === "wallet" ? "Pebble wallet" : `${r.cardBrand} •••• ${r.cardLast4}`,
+    placedVia: r.placedVia as Actor["via"],
+    clientName: r.clientName,
+    shippingAddress: r.shippingAddress as ShippingAddress,
+    refundedTo: r.refundedTo,
+    refundRequests: requests.map((q) => ({
+      sku: q.sku,
+      reason: q.reason,
+      status: q.status,
+      createdAt: iso(q.createdAt),
+    })),
+    canCancel: r.status === "paid" || r.status === "processing",
+    canRequestRefund: r.status === "shipped" || r.status === "delivered",
+    url: `/orders/${r.number}`,
+  }
+}
+
+export type OrderView = Awaited<ReturnType<typeof toOrderView>>
+
+export async function listOrders(userId: string, opts: { limit?: number; offset?: number } = {}) {
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.createdAt))
+    .limit(Math.min(opts.limit ?? 50, 100))
+    .offset(opts.offset ?? 0)
+    .all()
+  return Promise.all(rows.map(toOrderView))
+}
+
+async function ownedOrder(userId: string, number: string) {
+  const row = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.number, number.toUpperCase()), eq(orders.userId, userId)))
+    .get()
+  if (!row) throw new ShopError("not_found", `We couldn't find order ${number}.`)
+  return syncStatus(row)
+}
+
+export async function getOrder(userId: string, number: string) {
+  return toOrderView(await ownedOrder(userId, number))
+}
+
+/** Cancel an order that hasn't shipped. The money goes back to where it came from. */
+export async function cancelOrder(actor: Actor, number: string) {
+  const o = await ownedOrder(actor.userId, number)
+  if (o.status !== "paid" && o.status !== "processing")
+    throw new ShopError(
+      "conflict",
+      o.status === "cancelled"
+        ? "This order has already been cancelled."
+        : "This order has already shipped, so it can't be cancelled. You can request a refund once it arrives."
+    )
+  const items = await db.select().from(orderItems).where(eq(orderItems.orderId, o.id)).all()
+  const now = Date.now()
+  const refundedTo =
+    o.paidWith === "wallet" ? "Pebble wallet" : `${o.cardBrand} •••• ${o.cardLast4}`
+  const claimed = await db
+    .update(orders)
+    .set({ status: "cancelled", refundedTo, updatedAt: now })
+    .where(and(eq(orders.id, o.id), eq(orders.status, o.status)))
+    .returning({ id: orders.id })
+  if (!claimed.length) throw new ShopError("conflict", "This order just changed. Refresh and try again.")
+  // Put the stock back.
+  for (const i of items) {
+    await db
+      .update(stockAdjustments)
+      .set({ sold: sql`max(0, ${stockAdjustments.sold} - ${i.qty})` })
+      .where(eq(stockAdjustments.sku, i.sku))
+  }
+  if (o.paidWith === "wallet") {
+    await ensureWallet(o.userId)
+    const [w] = await db
+      .update(wallets)
+      .set({ balance: sql`${wallets.balance} + ${o.total}`, updatedAt: now })
+      .where(eq(wallets.userId, o.userId))
+      .returning({ balance: wallets.balance })
+    await db.insert(walletTransactions).values({
+      id: newId(),
+      userId: o.userId,
+      type: "refund",
+      amount: o.total,
+      balanceAfter: w!.balance,
+      description: `Refund for order ${o.number}`,
+      clientId: actor.clientId ?? null,
+      clientName: actor.clientName ?? null,
+      orderId: o.id,
+    })
+  }
+  return toOrderView({ ...o, status: "cancelled", refundedTo })
+}
+
+export async function requestRefund(
+  actor: Actor,
+  number: string,
+  input: { sku: string; reason: string }
+) {
+  const o = await ownedOrder(actor.userId, number)
+  if (o.status !== "shipped" && o.status !== "delivered")
+    throw new ShopError(
+      "conflict",
+      o.status === "paid" || o.status === "processing"
+        ? "This order hasn't shipped yet. You can cancel it instead."
+        : "A refund can't be requested for this order."
+    )
+  const items = await db.select().from(orderItems).where(eq(orderItems.orderId, o.id)).all()
+  if (!items.some((i) => i.sku === input.sku))
+    throw new ShopError("not_found", "That item isn't part of this order.")
+  const reason = input.reason.trim()
+  if (reason.length < 3) throw new ShopError("invalid_request", "Tell us briefly why you'd like a refund.")
+  const dup = await db
+    .select()
+    .from(refundRequests)
+    .where(and(eq(refundRequests.orderId, o.id), eq(refundRequests.sku, input.sku)))
+    .get()
+  if (dup) throw new ShopError("conflict", "A refund has already been requested for this item.")
+  await db.insert(refundRequests).values({
+    id: newId(),
+    orderId: o.id,
+    userId: o.userId,
+    sku: input.sku,
+    reason: reason.slice(0, 1000),
+  })
+  return toOrderView(o)
+}

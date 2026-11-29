@@ -1,0 +1,90 @@
+/**
+ * Worker entry. Wraps TanStack Start with:
+ *  - OAuth 2.1 (@cloudflare/workers-oauth-provider): authenticated MCP at /mcp, token/registration endpoints,
+ *    /.well-known/oauth-* discovery, consent screen at /oauth/authorize
+ *  - /mcp/public: unauthenticated read-only MCP
+ *  - Markdown for agents (Accept: text/markdown or a .md suffix) and discovery docs (llms.txt, robots, sitemap, ...)
+ */
+import { OAuthProvider, type OAuthHelpers } from "@cloudflare/workers-oauth-provider"
+import startHandler, { createServerEntry } from "@tanstack/react-start/server-entry"
+import { handleAuthorize, SCOPE } from "@/server/agent/consent"
+import { discoveryResponse } from "@/server/agent/discovery"
+import { mcpHandler, publicMcpHandler } from "@/server/agent/mcp"
+import {
+  hasMarkdownTwin,
+  markdownTwinPath,
+  prefersMarkdown,
+  renderMarkdownPage,
+  stripMarkdownSuffix,
+} from "@/server/agent/markdown"
+
+type AppEnv = Cloudflare.Env & { OAUTH_PROVIDER: OAuthHelpers }
+
+const start = createServerEntry({ fetch: (request, opts) => startHandler.fetch(request, opts) })
+
+function withAlternates(res: Response, path: string) {
+  const type = res.headers.get("content-type") ?? ""
+  if (!type.includes("text/html")) return res
+  const headers = new Headers(res.headers)
+  headers.append("link", `<${markdownTwinPath(path)}>; rel="alternate"; type="text/markdown"`)
+  headers.append("vary", "Accept")
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+}
+
+/** Everything that isn't OAuth or the MCP endpoint. */
+async function defaultFetch(request: Request, env: AppEnv): Promise<Response> {
+  const url = new URL(request.url)
+  const { pathname } = url
+  const readOnly = request.method === "GET" || request.method === "HEAD"
+
+  if (pathname === "/oauth/authorize") return handleAuthorize(request, env.OAUTH_PROVIDER)
+
+  if (readOnly) {
+    const doc = discoveryResponse(pathname, url.origin)
+    if (doc) return doc
+
+    // `.md` suffix, or Accept: text/markdown.
+    const suffixed = stripMarkdownSuffix(pathname)
+    const path = suffixed ?? pathname
+    if ((suffixed !== null || prefersMarkdown(request.headers.get("accept"))) && hasMarkdownTwin(path)) {
+      const md = await renderMarkdownPage(request, path)
+      if (md) return md
+    }
+  }
+
+  const res = await start.fetch(request)
+  return readOnly && hasMarkdownTwin(pathname) ? withAlternates(res, pathname) : res
+}
+
+// The OAuth resource and issuer are this site's own origin, so build one provider per origin
+// (localhost in dev, the real domain in production). State lives in OAUTH_KV, so providers are interchangeable.
+const providers = new Map<string, OAuthProvider<AppEnv>>()
+
+function providerFor(origin: string) {
+  let p = providers.get(origin)
+  if (!p) {
+    p = new OAuthProvider<AppEnv>({
+      apiRoute: "/mcp",
+      apiHandler: { fetch: (request, env, ctx) => mcpHandler(request, env, ctx) },
+      defaultHandler: { fetch: (request, env) => defaultFetch(request, env as AppEnv) },
+      authorizeEndpoint: "/oauth/authorize",
+      tokenEndpoint: "/oauth/token",
+      clientRegistrationEndpoint: "/oauth/register",
+      scopesSupported: [SCOPE],
+      resourceMetadata: { resource: `${origin}/mcp` },
+    })
+    providers.set(origin, p)
+  }
+  return p
+}
+
+export default {
+  fetch(request: Request, env: AppEnv, ctx: ExecutionContext) {
+    const url = new URL(request.url)
+    if (url.pathname === "/mcp/public") return publicMcpHandler(request, env, ctx)
+    // RFC 9728 puts the metadata at /.well-known/oauth-protected-resource/mcp; some clients ask without the path.
+    if (url.pathname === "/.well-known/oauth-protected-resource")
+      return providerFor(url.origin).fetch(new Request(`${url.origin}/.well-known/oauth-protected-resource/mcp`, request), env, ctx)
+    return providerFor(url.origin).fetch(request, env, ctx)
+  },
+}

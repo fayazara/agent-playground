@@ -1,0 +1,33 @@
+import { createServerFn } from "@tanstack/react-start"
+import { z } from "zod"
+import { requireWebUser } from "../http/fn"
+import * as orders from "../shop/orders"
+import { refundRequestInput } from "../shop/schemas"
+
+const numberInput = z.object({ number: z.string().min(1).max(20) })
+
+export const listOrders = createServerFn({ method: "GET" }).handler(async () => {
+  const { user } = await requireWebUser()
+  return orders.listOrders(user.id)
+})
+
+export const getOrder = createServerFn({ method: "GET" })
+  .inputValidator(numberInput)
+  .handler(async ({ data }) => {
+    const { user } = await requireWebUser()
+    return orders.getOrder(user.id, data.number)
+  })
+
+export const cancelOrder = createServerFn({ method: "POST" })
+  .inputValidator(numberInput)
+  .handler(async ({ data }) => {
+    const { actor } = await requireWebUser()
+    return orders.cancelOrder(actor, data.number)
+  })
+
+export const requestRefund = createServerFn({ method: "POST" })
+  .inputValidator(numberInput.extend(refundRequestInput.shape))
+  .handler(async ({ data }) => {
+    const { actor } = await requireWebUser()
+    return orders.requestRefund(actor, data.number, { sku: data.sku, reason: data.reason })
+  })

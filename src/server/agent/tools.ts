@@ -1,0 +1,313 @@
+/**
+ * The single list of agent tools: spec (from tool-specs.ts) + handler(actor, input).
+ * SERVER-ONLY. MCP (/mcp, /mcp/public) and any other server-side agent door reads this list.
+ */
+import type { z } from "zod"
+import {
+  addToCart,
+  cancelOrder,
+  checkout,
+  formatMoney,
+  getCart,
+  getOrder,
+  getProductDetail,
+  getQuote,
+  getWallet,
+  listAddresses,
+  listAgents,
+  listCategories,
+  listOrders,
+  listProducts,
+  removeFromCart,
+  requestRefund,
+  updateCartItem,
+  FREE_SHIPPING_THRESHOLD,
+  SHIPPING_METHODS,
+  ShopError,
+  TAX_RATE,
+  type Actor,
+  type CartView,
+  type OrderView,
+} from "@/server/shop"
+import * as specs from "./tool-specs"
+import type { ToolSpec } from "./tool-specs"
+
+export interface ToolResult {
+  /** Concise, human-readable summary. */
+  text: string
+  /** Structured JSON for programmatic use. Always an object. */
+  data: Record<string, unknown>
+}
+
+export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
+  spec: ToolSpec<S>
+  handler: (actor: Actor | null, input: z.infer<S>) => Promise<ToolResult>
+}
+
+function def<S extends z.ZodObject>(spec: ToolSpec<S>, handler: ToolDef<S>["handler"]): ToolDef<S> {
+  return { spec, handler }
+}
+
+function needUser(actor: Actor | null): Actor {
+  if (!actor) throw new ShopError("unauthorized", "Sign in to use this tool.")
+  return actor
+}
+
+const $ = formatMoney
+const opts = (o: Record<string, string>) => Object.values(o).join(" / ")
+
+function cartText(cart: CartView) {
+  if (!cart.lines.length) return "Your bag is empty."
+  const lines = cart.lines.map(
+    (l) =>
+      `- ${l.qty} x ${l.name}${Object.keys(l.options).length ? ` (${opts(l.options)})` : ""} [${l.sku}] ${$(l.unitPrice)} each = ${$(l.lineTotal)}${l.issue ? ` !! ${l.issue}` : ""}`
+  )
+  return `Bag (${cart.itemCount} item${cart.itemCount === 1 ? "" : "s"}):\n${lines.join("\n")}\nSubtotal: ${$(cart.subtotal)}${cart.hasIssues ? "\nSome lines need attention before checkout." : ""}`
+}
+
+const cartData = (cart: CartView) => ({
+  lines: cart.lines.map(({ image: _image, ...l }) => l),
+  itemCount: cart.itemCount,
+  subtotal: cart.subtotal,
+  hasIssues: cart.hasIssues,
+})
+
+function orderText(o: OrderView) {
+  const a = o.shippingAddress
+  const items = o.items.map((i) => `- ${i.qty} x ${i.name}${Object.keys(i.options).length ? ` (${opts(i.options)})` : ""} [${i.sku}] ${$(i.lineTotal)}`)
+  return [
+    `Order ${o.number} is ${o.status}. Placed ${o.createdAt.slice(0, 10)}${o.placedVia !== "web" && o.clientName ? ` via ${o.clientName}` : ""}.`,
+    ...items,
+    `Subtotal ${$(o.subtotal)}, ${o.shippingMethod.label} ${o.shippingCost ? $(o.shippingCost) : "free"}, tax ${$(o.tax)}. Total ${$(o.total)} paid with ${o.payment}.`,
+    `Ships to ${a.fullName}, ${a.line1}${a.line2 ? `, ${a.line2}` : ""}, ${a.city}, ${a.region} ${a.postalCode}, ${a.country}.`,
+    o.canCancel ? "This order can still be cancelled." : o.canRequestRefund ? "A refund can be requested for items in this order." : "",
+    o.refundedTo ? `Refunded to: ${o.refundedTo}.` : "",
+  ]
+    .filter(Boolean)
+    .join("\n")
+}
+
+const orderData = ({ items, ...o }: OrderView) => ({ ...o, items: items.map(({ image: _i, ...rest }) => rest) })
+
+export const tools = [
+  def(specs.searchProducts, async (_a, i) => {
+    const r = await listProducts({
+      q: i.query,
+      category: i.category,
+      sort: i.sort,
+      maxPrice: i.max_price_cents,
+      inStock: i.in_stock_only,
+      limit: i.limit ?? 12,
+      offset: i.offset,
+    })
+    const from = r.items.length ? (i.offset ?? 0) + 1 : 0
+    const header = `${r.total} product${r.total === 1 ? "" : "s"} found${r.items.length ? ` (showing ${from}-${from + r.items.length - 1})` : ""}.`
+    const rows = r.items.map(
+      (p) =>
+        `- ${p.name} (slug: ${p.slug}) from ${$(p.price)}${p.compareAtPrice ? ` (was ${$(p.compareAtPrice)})` : ""} · ${p.category} · ${p.rating.toFixed(1)}/5 (${p.reviewCount}) · ${p.inStock ? "in stock" : "sold out"} — ${p.tagline}`
+    )
+    return {
+      text: [header, ...rows].join("\n"),
+      data: {
+        total: r.total,
+        items: r.items.map(({ image, ...p }) => ({ ...p, imageUrl: image })),
+      },
+    }
+  }),
+
+  def(specs.getProduct, async (_a, i) => {
+    const p = await getProductDetail(i.slug)
+    const variants = p.variants.map(
+      (v) => `- [${v.sku}] ${opts(v.options) || "Standard"} · ${$(v.price)} · ${v.inStock ? `${v.available} available` : "sold out"}`
+    )
+    const reviews = p.reviews
+      .slice(0, 3)
+      .map((r) => `- ${r.rating}/5 "${r.title}" — ${r.author}: ${r.body}`)
+    return {
+      text: [
+        `${p.name} — ${p.tagline}`,
+        `Category: ${p.category} · from ${$(p.price)}${p.compareAtPrice ? ` (was ${$(p.compareAtPrice)})` : ""} · ${p.rating.toFixed(1)}/5 from ${p.reviewCount} reviews`,
+        "",
+        p.description,
+        "",
+        "Details:",
+        ...p.details.map((d) => `- ${d}`),
+        "",
+        `Care: ${p.care}`,
+        "",
+        "Variants:",
+        ...variants,
+        ...(reviews.length ? ["", "Recent reviews:", ...reviews] : []),
+        "",
+        `Page: ${p.url}`,
+      ].join("\n"),
+      data: { ...p, imageUrl: p.image },
+    }
+  }),
+
+  def(specs.listCategories, async () => {
+    const cats = listCategories()
+    return {
+      text: cats.map((c) => `- ${c.name} (${c.slug}, ${c.productCount} products): ${c.blurb}`).join("\n"),
+      data: { categories: cats.map(({ image: _i, ...c }) => c) },
+    }
+  }),
+
+  def(specs.getShippingInfo, async () => {
+    const info = {
+      shipping: Object.values(SHIPPING_METHODS).map((m) => ({
+        id: m.id,
+        label: m.label,
+        description: m.description,
+        price: m.id === "express" ? 1800 : 600,
+        freeOver: m.id === "standard" ? FREE_SHIPPING_THRESHOLD : null,
+      })),
+      salesTaxRate: TAX_RATE,
+      currency: "USD",
+      payment:
+        "Orders placed by an agent are paid from the account's Pebble wallet. The owner tops the wallet up with a card on the website and can set per-order and monthly spending limits for each connected agent.",
+      returns:
+        "30 days from delivery for unused items in saleable condition. Damaged or faulty items are replaced or refunded in full. Orders that have not shipped can be cancelled.",
+    }
+    return {
+      text: [
+        ...info.shipping.map(
+          (s) => `${s.label}: ${$(s.price)}${s.freeOver ? ` (free on orders of ${$(s.freeOver)} or more)` : ""}. ${s.description}`
+        ),
+        `Sales tax: ${(TAX_RATE * 100).toFixed(0)}% of the subtotal. All prices are in US dollars.`,
+        info.payment,
+        `Returns: ${info.returns}`,
+      ].join("\n"),
+      data: info,
+    }
+  }),
+
+  def(specs.whoami, async (a) => {
+    const actor = needUser(a)
+    const [agents, wallet] = await Promise.all([listAgents(actor.userId), getWallet(actor.userId, 1)])
+    const me = agents.find((x) => x.clientId === actor.clientId)
+    const lim = (v: number | null | undefined) => (v == null ? "no limit" : $(v))
+    return {
+      text: `Connected as ${actor.clientName ?? "an agent"}. Wallet balance ${$(wallet.balance)}. Per-order limit: ${lim(me?.perOrderLimit)}. Monthly limit: ${lim(me?.monthlyLimit)}${me ? ` (${$(me.spentThisMonth)} spent this month)` : ""}.`,
+      data: {
+        agent: actor.clientName ?? null,
+        clientId: actor.clientId ?? null,
+        walletBalance: wallet.balance,
+        perOrderLimit: me?.perOrderLimit ?? null,
+        monthlyLimit: me?.monthlyLimit ?? null,
+        spentThisMonth: me?.spentThisMonth ?? 0,
+        enabled: me?.enabled ?? true,
+      },
+    }
+  }),
+
+  def(specs.viewCart, async (a) => {
+    const cart = await getCart({ userId: needUser(a).userId })
+    return { text: cartText(cart), data: cartData(cart) }
+  }),
+
+  def(specs.addToCart, async (a, i) => {
+    const cart = await addToCart({ userId: needUser(a).userId }, i.sku, i.quantity)
+    return { text: `Added to your bag.\n${cartText(cart)}`, data: cartData(cart) }
+  }),
+
+  def(specs.updateCartItem, async (a, i) => {
+    const cart = await updateCartItem({ userId: needUser(a).userId }, i.sku, i.quantity)
+    return { text: `${i.quantity === 0 ? "Removed from" : "Updated"} your bag.\n${cartText(cart)}`, data: cartData(cart) }
+  }),
+
+  def(specs.removeFromCart, async (a, i) => {
+    const cart = await removeFromCart({ userId: needUser(a).userId }, i.sku)
+    return { text: `Removed from your bag.\n${cartText(cart)}`, data: cartData(cart) }
+  }),
+
+  def(specs.getCheckoutQuote, async (a, i) => {
+    const q = await getQuote({ userId: needUser(a).userId }, i.shipping_method)
+    const lines = q.shippingOptions.map(
+      (o) => `- ${o.id}: shipping ${o.cost ? $(o.cost) : "free"}, tax ${$(o.tax)}, total ${$(o.total)} (${o.description})`
+    )
+    return {
+      text: [
+        `Subtotal ${$(q.subtotal)} for ${q.itemCount} item${q.itemCount === 1 ? "" : "s"}.`,
+        ...lines,
+        q.amountToFreeShipping > 0 && q.itemCount > 0 ? `Add ${$(q.amountToFreeShipping)} more for free standard shipping.` : "",
+        q.hasIssues ? "Some bag lines have availability problems; fix them before checkout." : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      data: {
+        subtotal: q.subtotal,
+        itemCount: q.itemCount,
+        hasIssues: q.hasIssues,
+        shippingOptions: q.shippingOptions,
+        selected: q.selected,
+        freeShippingThreshold: q.freeShippingThreshold,
+        amountToFreeShipping: q.amountToFreeShipping,
+        taxRate: q.taxRate,
+      },
+    }
+  }),
+
+  def(specs.listAddresses, async (a) => {
+    const list = await listAddresses(needUser(a).userId)
+    return {
+      text: list.length
+        ? list
+            .map((x) => `- ${x.id}${x.isDefault ? " (default)" : ""}: ${x.fullName}, ${x.line1}${x.line2 ? `, ${x.line2}` : ""}, ${x.city}, ${x.region} ${x.postalCode}, ${x.country}`)
+            .join("\n")
+        : "No saved addresses. Pass a full address to checkout.",
+      data: { addresses: list },
+    }
+  }),
+
+  def(specs.checkout, async (a, i) => {
+    const actor = needUser(a)
+    if (!i.address_id && !i.address)
+      throw new ShopError("invalid_request", "Provide address_id (from list_addresses) or a full address to deliver to.")
+    const order = await checkout(actor, {
+      address: i.address_id ? { addressId: i.address_id } : { address: i.address!, save: i.save_address },
+      shippingMethod: i.shipping_method,
+      payment: { type: "wallet" },
+    })
+    return { text: `Order placed.\n${orderText(order)}`, data: orderData(order) }
+  }),
+
+  def(specs.getWallet, async (a, i) => {
+    const w = await getWallet(needUser(a).userId, i.limit ?? 10)
+    const tx = w.transactions.map(
+      (t) => `- ${t.createdAt.slice(0, 10)} ${t.amount < 0 ? "-" : "+"}${$(Math.abs(t.amount))} ${t.description}${t.clientName ? ` (${t.clientName})` : ""}${t.orderNumber ? ` ${t.orderNumber}` : ""}`
+    )
+    return {
+      text: [`Wallet balance: ${$(w.balance)}.`, ...(tx.length ? ["Recent activity:", ...tx] : ["No activity yet."])].join("\n"),
+      data: { balance: w.balance, transactions: w.transactions },
+    }
+  }),
+
+  def(specs.listOrders, async (a, i) => {
+    const list = await listOrders(needUser(a).userId, { limit: i.limit ?? 10, offset: i.offset })
+    return {
+      text: list.length
+        ? list.map((o) => `- ${o.number} · ${o.status} · ${$(o.total)} · ${o.createdAt.slice(0, 10)} · ${o.itemCount} item${o.itemCount === 1 ? "" : "s"}${o.placedVia !== "web" && o.clientName ? ` · via ${o.clientName}` : ""}`).join("\n")
+        : "No orders yet.",
+      data: { orders: list.map(orderData) },
+    }
+  }),
+
+  def(specs.getOrder, async (a, i) => {
+    const o = await getOrder(needUser(a).userId, i.order_number)
+    return { text: orderText(o), data: orderData(o) }
+  }),
+
+  def(specs.cancelOrder, async (a, i) => {
+    const o = await cancelOrder(needUser(a), i.order_number)
+    return { text: `Order ${o.number} has been cancelled${o.refundedTo ? ` and refunded to ${o.refundedTo}` : ""}.\n${orderText(o)}`, data: orderData(o) }
+  }),
+
+  def(specs.requestRefund, async (a, i) => {
+    const o = await requestRefund(needUser(a), i.order_number, { sku: i.sku, reason: i.reason })
+    return { text: `Refund requested for ${i.sku} on order ${o.number}. We will review it and get back to the account owner.\n${orderText(o)}`, data: orderData(o) }
+  }),
+]
+
+export const toolsByName = new Map(tools.map((t) => [t.spec.name, t]))
+export const publicTools = tools.filter((t) => t.spec.auth === "public")
