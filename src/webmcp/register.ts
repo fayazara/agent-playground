@@ -31,6 +31,17 @@ const SIGN_IN = "Sign in to your Pebble & Co. account first."
 
 /* ------------------------------ REST ------------------------------ */
 
+/**
+ * The tool being run, sent as `X-Pebble-Tool` so the account's activity log can say which WebMCP tool made the call.
+ * (If an assistant runs two tools at once the label can be the other one's; the call itself is unaffected.)
+ */
+let activeTool = ""
+const webmcpHeaders = (): Record<string, string> => ({
+  "X-Pebble-Via": "webmcp",
+  "X-Pebble-Client": "webmcp",
+  ...(activeTool ? { "X-Pebble-Tool": activeTool } : {}),
+})
+
 async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response
   try {
@@ -39,7 +50,7 @@ async function api<T = any>(method: string, path: string, body?: unknown): Promi
       credentials: "include",
       headers: {
         accept: "application/json",
-        "X-Pebble-Via": "webmcp",
+        ...webmcpHeaders(),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -189,7 +200,7 @@ const handlers: Record<string, Handler> = {
     needUser(ctx)
     const res = await fetch(`/api/v1/payment-links/${encodeURIComponent(i.payment_link_id)}/wait${qs({ timeout: i.timeout_seconds })}`, {
       credentials: "include",
-      headers: { accept: "application/json", "X-Pebble-Via": "webmcp" },
+      headers: { accept: "application/json", ...webmcpHeaders() },
       signal: client?.signal,
     }).catch(() => null)
     if (!res) throw new ToolError("The shop could not be reached. Check the connection and try again.")
@@ -278,6 +289,7 @@ function buildTool(spec: WebMcpSpec, ctx: WebMcpContext) {
           const why = parsed.error.issues.map((x) => `${x.path.join(".") || "input"}: ${x.message}`).join("; ")
           throw new ToolError(`Check the arguments: ${why}`)
         }
+        activeTool = spec.name
         const out = await handlers[spec.name]!(parsed.data, client, ctx)
         return text(out)
       } catch (e) {

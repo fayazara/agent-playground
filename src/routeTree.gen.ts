@@ -23,6 +23,7 @@ import { Route as ShippingRouteImport } from './routes/shipping'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
+import { Route as AccountActivityRouteImport } from './routes/account.activity'
 import { Route as AccountAddressesRouteImport } from './routes/account.addresses'
 import { Route as AccountAgentsRouteImport } from './routes/account.agents'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
@@ -36,6 +37,7 @@ import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as PayIdRouteImport } from './routes/pay.$id'
 import { Route as SigninIndexRouteImport } from './routes/signin.index'
 import { Route as Signin2faRouteImport } from './routes/signin.2fa'
+import { Route as ApiV1ActivityIndexRouteImport } from './routes/api/v1/activity/index'
 import { Route as ApiV1AddressesIndexRouteImport } from './routes/api/v1/addresses/index'
 import { Route as ApiV1AddressesIdRouteImport } from './routes/api/v1/addresses/$id'
 import { Route as ApiV1AgentsIndexRouteImport } from './routes/api/v1/agents/index'
@@ -141,6 +143,11 @@ const AccountIndexRoute = AccountIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AccountRoute,
 } as any)
+const AccountActivityRoute = AccountActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountAddressesRoute = AccountAddressesRouteImport.update({
   id: '/addresses',
   path: '/addresses',
@@ -204,6 +211,11 @@ const SigninIndexRoute = SigninIndexRouteImport.update({
 const Signin2faRoute = Signin2faRouteImport.update({
   id: '/signin/2fa',
   path: '/signin/2fa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ActivityIndexRoute = ApiV1ActivityIndexRouteImport.update({
+  id: '/api/v1/activity/',
+  path: '/api/v1/activity/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1AddressesIndexRoute = ApiV1AddressesIndexRouteImport.update({
@@ -395,6 +407,7 @@ export interface FileRoutesByFullPath {
   '/shipping': typeof ShippingRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/account/activity': typeof AccountActivityRoute
   '/account/addresses': typeof AccountAddressesRoute
   '/account/agents': typeof AccountAgentsRoute
   '/account/orders': typeof AccountOrdersRoute
@@ -419,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/checkout/quote': typeof ApiV1CheckoutQuoteRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/wallet/topup': typeof ApiV1WalletTopupRoute
+  '/api/v1/activity/': typeof ApiV1ActivityIndexRoute
   '/api/v1/addresses/': typeof ApiV1AddressesIndexRoute
   '/api/v1/agents/': typeof ApiV1AgentsIndexRoute
   '/api/v1/api-keys/': typeof ApiV1ApiKeysIndexRoute
@@ -457,6 +471,7 @@ export interface FileRoutesByTo {
   '/shipping': typeof ShippingRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/account/activity': typeof AccountActivityRoute
   '/account/addresses': typeof AccountAddressesRoute
   '/account/agents': typeof AccountAgentsRoute
   '/account/orders': typeof AccountOrdersRoute
@@ -481,6 +496,7 @@ export interface FileRoutesByTo {
   '/api/v1/checkout/quote': typeof ApiV1CheckoutQuoteRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/wallet/topup': typeof ApiV1WalletTopupRoute
+  '/api/v1/activity': typeof ApiV1ActivityIndexRoute
   '/api/v1/addresses': typeof ApiV1AddressesIndexRoute
   '/api/v1/agents': typeof ApiV1AgentsIndexRoute
   '/api/v1/api-keys': typeof ApiV1ApiKeysIndexRoute
@@ -521,6 +537,7 @@ export interface FileRoutesById {
   '/shipping': typeof ShippingRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/account/activity': typeof AccountActivityRoute
   '/account/addresses': typeof AccountAddressesRoute
   '/account/agents': typeof AccountAgentsRoute
   '/account/orders': typeof AccountOrdersRoute
@@ -545,6 +562,7 @@ export interface FileRoutesById {
   '/api/v1/checkout/quote': typeof ApiV1CheckoutQuoteRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/wallet/topup': typeof ApiV1WalletTopupRoute
+  '/api/v1/activity/': typeof ApiV1ActivityIndexRoute
   '/api/v1/addresses/': typeof ApiV1AddressesIndexRoute
   '/api/v1/agents/': typeof ApiV1AgentsIndexRoute
   '/api/v1/api-keys/': typeof ApiV1ApiKeysIndexRoute
@@ -586,6 +604,7 @@ export interface FileRouteTypes {
     | '/shipping'
     | '/signup'
     | '/terms'
+    | '/account/activity'
     | '/account/addresses'
     | '/account/agents'
     | '/account/orders'
@@ -610,6 +629,7 @@ export interface FileRouteTypes {
     | '/api/v1/checkout/quote'
     | '/api/v1/products/$slug'
     | '/api/v1/wallet/topup'
+    | '/api/v1/activity/'
     | '/api/v1/addresses/'
     | '/api/v1/agents/'
     | '/api/v1/api-keys/'
@@ -648,6 +668,7 @@ export interface FileRouteTypes {
     | '/shipping'
     | '/signup'
     | '/terms'
+    | '/account/activity'
     | '/account/addresses'
     | '/account/agents'
     | '/account/orders'
@@ -672,6 +693,7 @@ export interface FileRouteTypes {
     | '/api/v1/checkout/quote'
     | '/api/v1/products/$slug'
     | '/api/v1/wallet/topup'
+    | '/api/v1/activity'
     | '/api/v1/addresses'
     | '/api/v1/agents'
     | '/api/v1/api-keys'
@@ -711,6 +733,7 @@ export interface FileRouteTypes {
     | '/shipping'
     | '/signup'
     | '/terms'
+    | '/account/activity'
     | '/account/addresses'
     | '/account/agents'
     | '/account/orders'
@@ -735,6 +758,7 @@ export interface FileRouteTypes {
     | '/api/v1/checkout/quote'
     | '/api/v1/products/$slug'
     | '/api/v1/wallet/topup'
+    | '/api/v1/activity/'
     | '/api/v1/addresses/'
     | '/api/v1/agents/'
     | '/api/v1/api-keys/'
@@ -791,6 +815,7 @@ export interface RootRouteChildren {
   ApiV1CheckoutQuoteRoute: typeof ApiV1CheckoutQuoteRoute
   ApiV1ProductsSlugRoute: typeof ApiV1ProductsSlugRoute
   ApiV1WalletTopupRoute: typeof ApiV1WalletTopupRoute
+  ApiV1ActivityIndexRoute: typeof ApiV1ActivityIndexRoute
   ApiV1AddressesIndexRoute: typeof ApiV1AddressesIndexRoute
   ApiV1AgentsIndexRoute: typeof ApiV1AgentsIndexRoute
   ApiV1ApiKeysIndexRoute: typeof ApiV1ApiKeysIndexRoute
@@ -917,6 +942,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountIndexRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/activity': {
+      id: '/account/activity'
+      path: '/activity'
+      fullPath: '/account/activity'
+      preLoaderRoute: typeof AccountActivityRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/addresses': {
       id: '/account/addresses'
       path: '/addresses'
@@ -1006,6 +1038,13 @@ declare module '@tanstack/react-router' {
       path: '/signin/2fa'
       fullPath: '/signin/2fa'
       preLoaderRoute: typeof Signin2faRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/activity/': {
+      id: '/api/v1/activity/'
+      path: '/api/v1/activity'
+      fullPath: '/api/v1/activity/'
+      preLoaderRoute: typeof ApiV1ActivityIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/addresses/': {
@@ -1250,6 +1289,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AccountRouteChildren {
+  AccountActivityRoute: typeof AccountActivityRoute
   AccountAddressesRoute: typeof AccountAddressesRoute
   AccountAgentsRoute: typeof AccountAgentsRoute
   AccountOrdersRoute: typeof AccountOrdersRoute
@@ -1261,6 +1301,7 @@ interface AccountRouteChildren {
 }
 
 const AccountRouteChildren: AccountRouteChildren = {
+  AccountActivityRoute: AccountActivityRoute,
   AccountAddressesRoute: AccountAddressesRoute,
   AccountAgentsRoute: AccountAgentsRoute,
   AccountOrdersRoute: AccountOrdersRoute,
@@ -1304,6 +1345,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1CheckoutQuoteRoute: ApiV1CheckoutQuoteRoute,
   ApiV1ProductsSlugRoute: ApiV1ProductsSlugRoute,
   ApiV1WalletTopupRoute: ApiV1WalletTopupRoute,
+  ApiV1ActivityIndexRoute: ApiV1ActivityIndexRoute,
   ApiV1AddressesIndexRoute: ApiV1AddressesIndexRoute,
   ApiV1AgentsIndexRoute: ApiV1AgentsIndexRoute,
   ApiV1ApiKeysIndexRoute: ApiV1ApiKeysIndexRoute,

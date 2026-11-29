@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { getRequest } from "@tanstack/react-start/server"
-import { ArrowSquareOutIcon, KeyIcon, PlugsConnectedIcon } from "@phosphor-icons/react"
+import { ArrowSquareOutIcon, KeyIcon, PulseIcon } from "@phosphor-icons/react"
 import { createApiKey, listApiKeys, revokeApiKey } from "@/server/fns/auth"
 import { disconnectAgent, listAgents, setAgentLimits } from "@/server/fns/account"
 import { formatPrice } from "@/data/catalog"
-import { Button } from "@/components/ui/button"
+import { Button, buttonClass } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/field"
@@ -14,6 +15,8 @@ import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/toast"
 import { FormError } from "@/components/commerce/panel"
 import { errMsg, formatDate, formatDateTime } from "@/components/commerce/format"
+import { AgentMark } from "@/components/account/agent-logo"
+import { identifyAgent } from "@/server/shop/agent-identity"
 import { AccountHeading, CopyButton, Empty, MoneyInput, SubHeading, centsToDollars, dollarsToCents } from "@/components/account/parts"
 import { pageHead } from "@/components/seo"
 
@@ -122,7 +125,7 @@ function Agents() {
               <AgentCard
                 key={a.id}
                 agent={a}
-                onChange={(next) => setAgents((list) => list.map((x) => (x.id === next.id ? next : x)))}
+                onChange={(next) => setAgents((list) => list.map((x) => (x.id === next.id ? { ...x, ...next } : x)))}
                 onDisconnect={async () => {
                   try {
                     await disconnectAgent({ data: { id: a.id } })
@@ -150,6 +153,7 @@ function Agents() {
           <ul className="divide-y divide-line border-y border-line">
             {keys.map((k) => (
               <li key={k.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+                <AgentMark appId={appOf({ name: k.name, kind: "api_key", app: agents.find((a) => a.clientId === k.id)?.app ?? null })} name={k.name} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-[0.9375rem] font-medium">
                     {k.name}
@@ -160,6 +164,9 @@ function Agents() {
                   </p>
                 </div>
                 <span className="text-xs text-ink-3">{k.scopes.join(", ")}</span>
+                <Link to="/account/activity" search={{ agent: k.id }} className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm text-ink-2 transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] hover:bg-paper-2 hover:text-ink active:scale-[0.96]">
+                  <PulseIcon size={15} /> Activity
+                </Link>
                 {!k.revokedAt ? (
                   <Button
                     size="sm"
@@ -221,7 +228,14 @@ function Agents() {
   )
 }
 
-function AgentCard({ agent, onChange, onDisconnect }: { agent: Agent; onChange: (a: Agent) => void; onDisconnect: () => void | Promise<void> }) {
+/** The product behind an agent or key: what it was last seen as, else what its name says. */
+function appOf(agent: Pick<Agent, "name" | "kind" | "app">) {
+  if (agent.app) return agent.app.id
+  const guess = identifyAgent({ headers: {}, oauthClientName: agent.kind === "oauth" ? agent.name : null, fallbackName: agent.name })
+  return guess.confidence === "guessed" ? null : guess.id
+}
+
+function AgentCard({ agent, onChange, onDisconnect }: { agent: Agent; onChange: (a: Omit<Agent, "app">) => void; onDisconnect: () => void | Promise<void> }) {
   const toast = useToast()
   const [perOrder, setPerOrder] = useState(centsToDollars(agent.perOrderLimit))
   const [monthly, setMonthly] = useState(centsToDollars(agent.monthlyLimit))
@@ -257,9 +271,7 @@ function AgentCard({ agent, onChange, onDisconnect }: { agent: Agent; onChange: 
   return (
     <li className="rounded-3xl bg-card p-6 shadow-[var(--shadow-card)]">
       <div className="flex items-start gap-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-paper-2 text-ink-2">
-          {agent.kind === "oauth" ? <PlugsConnectedIcon size={22} /> : <KeyIcon size={22} />}
-        </span>
+        <AgentMark appId={appOf(agent)} name={agent.name} size={44} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-medium">
             {agent.name}
@@ -298,6 +310,9 @@ function AgentCard({ agent, onChange, onDisconnect }: { agent: Agent; onChange: 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-ink-3">Leave a limit blank for no limit.</p>
         <div className="flex gap-2">
+          <Link to="/account/activity" search={{ agent: agent.clientId }} className={buttonClass({ size: "sm", variant: "ghost" })}>
+            <PulseIcon size={16} /> View activity
+          </Link>
           <Button size="sm" variant="ghost" onClick={onDisconnect}>Disconnect</Button>
           <Button size="sm" disabled={!dirty || pending} onClick={saveLimits}>Save limits</Button>
         </div>

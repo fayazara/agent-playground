@@ -4,6 +4,7 @@ import {
   HouseSimpleIcon,
   MapPinIcon,
   PackageIcon,
+  PulseIcon,
   RobotIcon,
   ShieldCheckIcon,
   SignOutIcon,
@@ -31,6 +32,7 @@ const nav = [
   { to: "/account/payment", label: "Payment methods", icon: CreditCardIcon },
   { to: "/account/wallet", label: "Wallet", icon: WalletIcon },
   { to: "/account/agents", label: "Agents & API", icon: RobotIcon },
+  { to: "/account/activity", label: "Activity", icon: PulseIcon },
   { to: "/account/security", label: "Security", icon: ShieldCheckIcon },
   { to: "/account/profile", label: "Profile", icon: UserIcon },
 ] as const

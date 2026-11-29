@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 import { requireWebUser, webCartOwner } from "../http/fn"
+import { summarize, tracked } from "../shop/activity"
 import * as checkout from "../shop/checkout"
 import { checkoutInput, shippingMethodInput } from "../shop/schemas"
 
@@ -14,5 +15,8 @@ export const placeOrder = createServerFn({ method: "POST" })
   .inputValidator(checkoutInput)
   .handler(async ({ data }) => {
     const { actor } = await requireWebUser()
-    return checkout.checkout(actor, data)
+    return tracked(
+      { userId: actor.userId, channel: "web", action: "checkout", input: data, verb: "check out", ok: (order) => summarize("checkout", { data: order }) },
+      () => checkout.checkout(actor, data)
+    )
   })

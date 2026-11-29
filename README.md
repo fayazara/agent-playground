@@ -80,6 +80,31 @@ both literal addresses and hosts that resolve to them via DNS. Subscriptions are
 leased (`ttlMs`, at most 24 h) and must be renewed. State lives in D1:
 `payment_links`, `shop_events`, `event_subscriptions`.
 
+## Activity log
+
+Account → Activity is a live timeline of everything agents and the account owner
+do, in order: MCP tool calls and protocol methods (`initialize`, `tools/list`,
+`tasks/*`, `events/*`), REST calls made with an API key or session, WebMCP tools,
+authenticated Markdown reads, OAuth (consent, token issued or refreshed, agent
+paused, limits changed or disconnected), sign-in (including failed attempts, 2FA,
+sign-out, API keys) and the owner's own checkout, payments, top-ups and cancels.
+Anonymous traffic (`/mcp/public`) and the feed's own polling are not recorded.
+
+- Stored in D1 `activity_log` (separate from `shop_events`, which stays
+  state-changes only). Rows are written in `waitUntil` and never fail a request.
+  Kept 30 days, at most 5,000 rows per account, pruned opportunistically.
+- Inputs are redacted before storage and cut to 2 KB: passwords, card numbers
+  (last 4 only), CVCs, TOTP and OAuth codes, tokens, API keys, webhook secrets and
+  cookies are never kept.
+- Each row records which product made the call (`agent-identity.ts`: Claude Code,
+  Cursor, ChatGPT, a script...) from `X-Agent-Name`, User-Agent, MCP `clientInfo`
+  and the OAuth client name, with `verified` / `declared` / `guessed`. Only Cloudflare's
+  own bot fields can say `verified`; `Signature-Agent` is not signature-checked, so it
+  is `declared`. Send `X-Agent-Name: your-agent/1.0` from your own agents.
+- Live: the page polls every 2.5 s with `after=<seq>` and pauses while the tab is hidden.
+  `GET /api/v1/activity?after=&before=&agent=&app=&channel=&errors=` (session or key with
+  `read`) serves the same data; `/account/activity.md` is the Markdown version.
+
 ## How it works
 
 Everything is one Cloudflare Worker (`src/server.ts`). Each request goes through

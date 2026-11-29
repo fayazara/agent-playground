@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 import { requireWebUser } from "../http/fn"
+import { formatMoney } from "../shop/money"
+import { tracked } from "../shop/activity"
 import * as links from "../shop/payment-links"
 import { listPaymentMethods } from "../shop/account"
 import { getWallet } from "../shop/wallet"
@@ -29,14 +31,35 @@ export const payPaymentRequest = createServerFn({ method: "POST" })
   .inputValidator(idInput.extend({ payment: paymentInput }))
   .handler(async ({ data }) => {
     const { user } = await requireWebUser()
-    return links.payPaymentLink(user.id, data.id, data.payment)
+    return tracked(
+      {
+        userId: user.id,
+        channel: "web",
+        action: "payment_link.pay",
+        input: data,
+        verb: "pay a payment request",
+        ok: ({ link, order }) =>
+          `Paid ${link.agent ? `${link.agent}'s` : "a"} payment request · ${formatMoney(link.total)} ${order.paidWith === "wallet" ? "from wallet" : `with ${order.payment}`} · order ${order.number}`,
+      },
+      () => links.payPaymentLink(user.id, data.id, data.payment)
+    )
   })
 
 export const declinePaymentRequest = createServerFn({ method: "POST" })
   .inputValidator(idInput)
   .handler(async ({ data }) => {
     const { user } = await requireWebUser()
-    return links.declinePaymentLink(user.id, data.id)
+    return tracked(
+      {
+        userId: user.id,
+        channel: "web",
+        action: "payment_link.decline",
+        input: data,
+        verb: "decline a payment request",
+        ok: (link) => `Declined ${link.agent ? `${link.agent}'s` : "a"} payment request · ${formatMoney(link.total)}`,
+      },
+      () => links.declinePaymentLink(user.id, data.id)
+    )
   })
 
 export const listPaymentRequests = createServerFn({ method: "GET" }).handler(async () => {

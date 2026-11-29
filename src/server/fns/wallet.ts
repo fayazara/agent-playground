@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 import { requireWebUser } from "../http/fn"
+import { summarize, tracked } from "../shop/activity"
 import { topUpInput } from "../shop/schemas"
 import * as wallet from "../shop/wallet"
 
@@ -13,5 +14,8 @@ export const topUpWallet = createServerFn({ method: "POST" })
   .inputValidator(topUpInput)
   .handler(async ({ data }) => {
     const { actor } = await requireWebUser()
-    return wallet.topUpWallet(actor, data.amount, data.payment)
+    return tracked(
+      { userId: actor.userId, channel: "web", action: "wallet.topup", input: data, verb: "add funds to the wallet", ok: () => summarize("top_up_wallet", { input: { amount: data.amount } }) },
+      () => wallet.topUpWallet(actor, data.amount, data.payment)
+    )
   })

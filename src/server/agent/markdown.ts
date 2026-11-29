@@ -15,7 +15,8 @@ import {
   listProducts,
   type ProductSummary,
 } from "@/server/shop"
-import { getCartOwner, getSessionUser } from "@/server/http/request"
+import { getActorFromRequest, getCartOwner, getSessionUser } from "@/server/http/request"
+import { isActivityChannel, listActivity, type ActivityView } from "@/server/shop/activity"
 
 const $ = formatMoney
 
@@ -44,7 +45,7 @@ export function hasMarkdownTwin(path: string) {
   return (
     path === "/" ||
     /^\/(shipping|returns|help|about|cart|search|account|orders)$/.test(path) ||
-    /^\/account\/orders$/.test(path) ||
+    /^\/account\/(orders|activity)$/.test(path) ||
     /^\/c\/[^/]+$/.test(path) ||
     /^\/pay\/[^/]+$/.test(path) ||
     /^\/p\/[^/]+$/.test(path)
@@ -355,6 +356,59 @@ ${FOOTER}
 `)
 }
 
+const CHANNEL_NAME = { mcp: "MCP", api: "REST API", webmcp: "WebMCP", markdown: "Markdown", web: "website", oauth: "OAuth", auth: "sign-in", account: "account" } as const
+
+function activityLine(r: ActivityView) {
+  const who = r.actor.type === "person" ? (r.actor.name === "Someone" ? "Someone" : "You") : (r.actor.name ?? "An agent")
+  const app = r.agent && !who.toLowerCase().includes(r.agent.label.split(" ")[0]!.toLowerCase()) ? `, ${r.agent.label}` : ""
+  const took = r.durationMs != null ? `, ${r.durationMs} ms` : ""
+  const err = r.outcome === "error" ? ` **Failed**${r.errorMessage ? `: ${r.errorMessage.replace(/[.\s]+$/, "")}` : ""}.` : ""
+  return `- \`${r.createdAt.slice(11, 19)}\` #${r.seq} · **${who}**${app} via ${CHANNEL_NAME[r.channel]} — ${r.summary}${err} (\`${r.action}\`${r.httpStatus ? `, HTTP ${r.httpStatus}` : ""}${took})`
+}
+
+/** The Activity timeline as Markdown. Takes the same filters as the page: agent, app, channel, errors, before. */
+async function activity(request: Request) {
+  let authed
+  try {
+    authed = await getActorFromRequest(request)
+  } catch {
+    authed = null
+  }
+  if (!authed)
+    return md(`# Activity\n\nYou are not signed in. [Sign in](/signin?redirect=%2Faccount%2Factivity) to see what agents have done on your account.\n\n${FOOTER}\n`, 401)
+  const q = new URL(request.url).searchParams
+  const channel = q.get("channel")
+  const before = Number(q.get("before"))
+  const limit = Math.min(Math.max(Number(q.get("limit")) || 50, 1), 100)
+  const page = await listActivity(authed.user.id, {
+    limit,
+    before: before > 0 ? before : undefined,
+    agent: q.get("agent") || undefined,
+    app: q.get("app") || undefined,
+    channels: isActivityChannel(channel) ? [channel] : undefined,
+    errorsOnly: q.get("errors") === "true",
+  })
+  const days: string[] = []
+  const byDay = new Map<string, ActivityView[]>()
+  for (const r of page.items) {
+    const d = r.createdAt.slice(0, 10)
+    if (!byDay.has(d)) (byDay.set(d, []), days.push(d))
+    byDay.get(d)!.push(r)
+  }
+  const last = page.items[page.items.length - 1]
+  const more = page.hasMore && last ? `\n[Show earlier](/account/activity.md?before=${last.seq}${q.get("agent") ? `&agent=${encodeURIComponent(q.get("agent")!)}` : ""}${channel ? `&channel=${channel}` : ""}${q.get("errors") === "true" ? "&errors=true" : ""})\n` : ""
+  return md(`# Activity
+
+What agents, API keys and you did on this account, newest first. Times are UTC. Passwords, card numbers, security codes and keys are never recorded.
+
+Filters: \`?agent=<agent or key id>\`, \`?app=claude-code\`, \`?channel=mcp|api|webmcp|markdown|web|oauth|auth\`, \`?errors=true\`, \`?before=<#>\`. Live: \`GET /api/v1/activity?after=<#>\` returns only newer rows.
+
+${page.items.length ? days.map((d) => `## ${d}\n\n${byDay.get(d)!.map(activityLine).join("\n")}`).join("\n\n") : "Nothing here yet. When an assistant or an API key uses the account, each step is listed here."}
+${more}
+${FOOTER}
+`)
+}
+
 async function payRequest(request: Request, id: string) {
   const user = await getSessionUser(request)
   if (!user)
@@ -416,6 +470,7 @@ export async function renderMarkdownPage(request: Request, path: string): Promis
   else if (path === "/search") body = await search(url)
   else if (path === "/cart") body = await cart(request)
   else if (path === "/account") return account(request, false)
+  else if (path === "/account/activity") return activity(request)
   else if (path === "/account/orders" || path === "/orders") return account(request, true)
   else if (path.startsWith("/pay/")) return payRequest(request, decodeURIComponent(path.slice(5)))
   else if (path.startsWith("/c/")) body = await category(decodeURIComponent(path.slice(3)))

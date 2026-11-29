@@ -1,3 +1,4 @@
+import { noteAuthed } from "../shop/activity"
 import { authenticateApiKey } from "../shop/agents"
 import { getSessionUserByToken } from "../shop/auth"
 import type { CartOwner } from "../shop/cart"
@@ -28,7 +29,9 @@ export function getClientMeta(request: Request) {
 
 /** The signed-in user from the `pb_session` cookie, or null. (For the OAuth consent screen etc.) */
 export async function getSessionUser(request: Request): Promise<SessionUser | null> {
-  return getSessionUserByToken(getSessionToken(request))
+  const user = await getSessionUserByToken(getSessionToken(request))
+  if (user) noteAuthed({ user, actor: { userId: user.id, via: "web" }, method: "session" }, false)
+  return user
 }
 
 export interface Authed {
@@ -49,7 +52,9 @@ export async function getActorFromRequest(request: Request, via: Via = "api"): P
     if (!m) throw new ShopError("unauthorized", "Send your API key as `Authorization: Bearer pk_live_...`.")
     const hit = await authenticateApiKey(m[1]!)
     if (!hit) throw new ShopError("unauthorized", "That API key isn't valid or has been revoked.")
-    return { user: hit.user, actor: hit.actor, method: "api_key" }
+    const authed: Authed = { user: hit.user, actor: hit.actor, method: "api_key" }
+    noteAuthed(authed)
+    return authed
   }
   const user = await getSessionUser(request)
   if (!user) return null
@@ -57,7 +62,9 @@ export async function getActorFromRequest(request: Request, via: Via = "api"): P
   // Only honoured for session auth, never for API keys.
   const declared = request.headers.get("x-pebble-via")
   const sessionVia: Via = declared === "webmcp" ? "webmcp" : via
-  return { user, actor: { userId: user.id, via: sessionVia }, method: "session" }
+  const authed: Authed = { user, actor: { userId: user.id, via: sessionVia }, method: "session" }
+  noteAuthed(authed)
+  return authed
 }
 
 /** Like getActorFromRequest but throws 401 when nobody is signed in. */

@@ -23,6 +23,7 @@ Every page has a Markdown version: send \`Accept: text/markdown\` or add \`.md\`
 - [MCP server, read-only](${origin}/mcp/public): no sign-in. search_products, get_product, list_categories, get_shipping_info.
 - [REST API](${origin}/openapi.json): OpenAPI 3.1 under ${origin}/api/v1. Authenticate with \`Authorization: Bearer pk_live_...\`; create a key under Account, Agents and API.
 - [API catalog](${origin}/.well-known/api-catalog): machine-readable index of the above.
+- Activity: every call you make with an API key or OAuth connection is listed for the owner under Account, Activity (\`GET /api/v1/activity\`, or Markdown at /account/activity.md). Send \`X-Agent-Name: your-agent/1.0\` so the owner sees which agent it was; secrets are never recorded.
 - Asking the owner to pay: when the wallet is short or an order is over an agent's limit, \`create_payment_link\` (MCP) or \`POST /api/v1/payment-links\` gives a ${origin}/pay/<id> link for the account owner; \`wait_for_payment\` or \`GET /api/v1/payment-links/<id>/wait\` returns the moment they pay. See the [full guide](${origin}/llms-full.txt#asking-the-owner-to-pay).
 
 ## Catalogue

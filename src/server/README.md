@@ -94,6 +94,17 @@ Auth:
 - `getCartOwner(request, authed?)`, `getSessionToken(request)`, `getGuestCartId(request)`, `getClientMeta(request)`
 - Cookies: `@/server/http/cookies` (`COOKIES`, `sessionCookies`, `clearSessionCookies`, `cartCookie`, ...). REST helpers: `@/server/http/api` (`handle`, `ok`, `readBody`, `readQuery`, `cartResponse`).
 
+## Activity log (`@/server/shop/activity`)
+
+`activity_log` (D1) is the per-account timeline behind Account → Activity. It is not `shop_events`.
+
+- Write: `logActivity(entry)` (fire and forget via `waitUntil`; swallows errors), `tracked(opts, fn)` (times `fn`, logs the outcome as "Tried to ... · reason" on failure), `afterResponse(job)`. Channel, user agent and country come from the request's AsyncLocalStorage scope (`runInScope`, set in `src/server.ts`); the request helpers call `noteAuthed` so the scope knows who the caller was.
+- Capture points: REST via `beginRestTap`/`finishRestTap` in `src/server.ts` (`src/server/agent/activity.ts`; skips `/api/v1/activity`, `auth`, `api-keys`, `agents`, `me/2fa`), Markdown via `trackMarkdown`, MCP tool calls in `agent/mcp.ts` `register()`, handshake methods in `mcpHandler`, `tasks/*` and `events/*` in `agent/extensions.ts` (empty `events/poll` is not logged), OAuth in `agent/consent.ts` and the provider's `tokenExchangeCallback`, sign-in in `shop/auth.ts`, keys and agents in `shop/agents.ts`, owner actions in `fns/{checkout,wallet,orders,payment-links}.ts`. WebMCP sends `X-Pebble-Client: webmcp` and `X-Pebble-Tool`.
+- Pure parts (unit tested): `activity-core.ts` (`redact`, `serializeInput`, `matchApiRoute`, `summarize`, `failureReason`) and `agent-identity.ts` (`identifyAgent`, data-driven `AGENTS` registry: add a vendor or your own agent as one entry).
+- Read: `listActivity(userId, { after, before, limit, agent, app, vendor, channels, errorsOnly })` returns `{ items (newest first), hasMore, cursor }`; `listActivityActors`, `listActivityApps`.
+- `agent_limits.client_info` remembers the MCP `initialize` clientInfo per connected client, because the server is stateless.
+- REST `GET /api/v1/activity` (needs the `read` scope for keys); server functions `getActivity`, `getActivityFilters` in `fns/activity.ts`.
+
 ## Cookies
 
 | name | HttpOnly | content |
@@ -150,6 +161,6 @@ Notes: `max_price` is in cents. 201 for creates (`cart/items`, `checkout`, `refu
 
 ## Data
 
-Schema: `src/db/schema.ts`; migrations in `drizzle/` (`pnpm db:generate`, applied locally by `pnpm db:migrate`, which `pnpm dev` runs via `predev`; `pnpm db:migrate:prod` hits the remote database, do not run it without asking). Stock: `stock_adjustments(sku, sold)`; availability is catalog stock minus sold. Tables: users, sessions, addresses, payment_methods, carts, cart_items, orders, order_items, wallets, wallet_transactions, api_keys, agent_limits, refund_requests, stock_adjustments, payment_links, shop_events, event_subscriptions.
+Schema: `src/db/schema.ts`; migrations in `drizzle/` (`pnpm db:generate`, applied locally by `pnpm db:migrate`, which `pnpm dev` runs via `predev`; `pnpm db:migrate:prod` hits the remote database, do not run it without asking). Stock: `stock_adjustments(sku, sold)`; availability is catalog stock minus sold. Tables: activity_log, users, sessions, addresses, payment_methods, carts, cart_items, orders, order_items, wallets, wallet_transactions, api_keys, agent_limits, refund_requests, stock_adjustments, payment_links, shop_events, event_subscriptions.
 
 Payment links (`payment-links.ts`): `createPaymentLink(actor, input)`, `getPaymentLink`, `listPaymentLinks`, `cancelPaymentLink(actor, id)` (creator only), `declinePaymentLink(userId, id)` / `payPaymentLink(userId, id, payment)` (owner, web), `waitForPayment(userId, id, timeoutMs, signal)`. Events (`events.ts`): `recordEvent`, `readEvents`, `afterEvents(userId)` (webhook delivery via `waitUntil`); webhooks in `webhooks.ts`, pure signing / URL policy / cursors in `webhook-core.ts` (unit tests: `pnpm test`).

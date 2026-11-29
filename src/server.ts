@@ -9,7 +9,9 @@ import { OAuthProvider, type OAuthHelpers } from "@cloudflare/workers-oauth-prov
 import startHandler, { createServerEntry } from "@tanstack/react-start/server-entry"
 import { handleAuthorize, SCOPE } from "@/server/agent/consent"
 import { discoveryResponse } from "@/server/agent/discovery"
+import { beginRestTap, finishRestTap, trackMarkdown } from "@/server/agent/activity"
 import { mcpHandler, publicMcpHandler } from "@/server/agent/mcp"
+import { logActivity, runInScope } from "@/server/shop/activity"
 import {
   hasMarkdownTwin,
   markdownTwinPath,
@@ -47,12 +49,19 @@ async function defaultFetch(request: Request, env: AppEnv): Promise<Response> {
     const suffixed = stripMarkdownSuffix(pathname)
     const path = suffixed ?? pathname
     if ((suffixed !== null || prefersMarkdown(request.headers.get("accept"))) && hasMarkdownTwin(path)) {
+      const started = Date.now()
       const md = await renderMarkdownPage(request, path)
-      if (md) return md
+      if (md) {
+        trackMarkdown(request, path, suffixed !== null ? "suffix" : "accept", md, started)
+        return md
+      }
     }
   }
 
+  // Calls to the REST API are logged against the account they authenticate as (after the response is sent).
+  const tap = pathname.startsWith("/api/v1/") ? beginRestTap(request) : null
   const res = await start.fetch(request)
+  if (tap) finishRestTap(tap, request, res)
   return readOnly && hasMarkdownTwin(pathname) ? withAlternates(res, pathname) : res
 }
 
@@ -72,6 +81,20 @@ function providerFor(origin: string) {
       clientRegistrationEndpoint: "/oauth/register",
       scopesSupported: [SCOPE],
       resourceMetadata: { resource: `${origin}/mcp` },
+      // Tokens are issued and refreshed inside the provider; this is where the account learns about it.
+      tokenExchangeCallback: (o) => {
+        if (o.grantType !== "authorization_code" && o.grantType !== "refresh_token") return
+        const name = typeof o.props?.clientName === "string" ? o.props.clientName : "Connected agent"
+        const first = o.grantType === "authorization_code"
+        logActivity({
+          userId: o.userId,
+          channel: "oauth",
+          actor: { type: "agent", id: o.clientId, name },
+          action: first ? "oauth.token.issued" : "oauth.token.refreshed",
+          summary: first ? `${name} was given access to the account` : `${name} refreshed its access`,
+          input: { grantType: o.grantType, scope: o.scope },
+        })
+      },
     })
     providers.set(origin, p)
   }
@@ -82,9 +105,12 @@ export default {
   fetch(request: Request, env: AppEnv, ctx: ExecutionContext) {
     const url = new URL(request.url)
     if (url.pathname === "/mcp/public") return publicMcpHandler(request, env, ctx)
-    // RFC 9728 puts the metadata at /.well-known/oauth-protected-resource/mcp; some clients ask without the path.
-    if (url.pathname === "/.well-known/oauth-protected-resource")
-      return providerFor(url.origin).fetch(new Request(`${url.origin}/.well-known/oauth-protected-resource/mcp`, request), env, ctx)
-    return providerFor(url.origin).fetch(request, env, ctx)
+    // Everything else runs with an activity scope: the request's channel, user agent and country for the account's activity log.
+    return runInScope(request, () => {
+      // RFC 9728 puts the metadata at /.well-known/oauth-protected-resource/mcp; some clients ask without the path.
+      if (url.pathname === "/.well-known/oauth-protected-resource")
+        return providerFor(url.origin).fetch(new Request(`${url.origin}/.well-known/oauth-protected-resource/mcp`, request), env, ctx)
+      return providerFor(url.origin).fetch(request, env, ctx)
+    })
   },
 }

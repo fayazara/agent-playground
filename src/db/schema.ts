@@ -206,6 +206,8 @@ export const agentLimits = sqliteTable(
     enabled: int("enabled", { mode: "boolean" }).notNull().default(true),
     createdAt: ts("created_at"),
     lastUsedAt: int("last_used_at"),
+    /** `{ name, version }` from the client's MCP `initialize`, remembered because the server is stateless. Used to recognise the agent. */
+    clientInfo: text("client_info"),
   },
   (t) => [uniqueIndex("agent_limits_client_idx").on(t.userId, t.kind, t.clientId)]
 )
@@ -316,6 +318,52 @@ export const eventSubscriptions = sqliteTable(
     updatedAt: ts("updated_at"),
   },
   (t) => [index("event_subscriptions_user_idx").on(t.userId), index("event_subscriptions_principal_url_idx").on(t.principal, t.url)]
+)
+
+/**
+ * Per-account activity timeline (Account > Activity): what agents and the owner did, in order.
+ * Separate from `shop_events`, which only holds state changes for the Events protocol and webhooks.
+ * `seq` is the cursor the live feed is served from. Inputs are redacted and truncated before storage.
+ */
+export const activityLog = sqliteTable(
+  "activity_log",
+  {
+    seq: int("seq").primaryKey({ autoIncrement: true }),
+    id: text("id").notNull(),
+    userId: text("user_id").notNull(),
+    createdAt: ts("created_at"),
+    /** mcp | api | webmcp | markdown | web | oauth | auth */
+    channel: text("channel").notNull(),
+    /** agent | api_key | person */
+    actorType: text("actor_type").notNull(),
+    /** OAuth client id or API key id; null for the account owner. */
+    actorId: text("actor_id"),
+    actorName: text("actor_name"),
+    /** Machine name: a tool name, `tasks/get`, `GET /api/v1/products`, `signin.failed`... */
+    action: text("action").notNull(),
+    /** One plain sentence for a person. */
+    summary: text("summary").notNull(),
+    /** Redacted, truncated JSON string. */
+    input: text("input"),
+    /** ok | error */
+    outcome: text("outcome").notNull().default("ok"),
+    errorCode: text("error_code"),
+    errorMessage: text("error_message"),
+    httpStatus: int("http_status"),
+    durationMs: int("duration_ms"),
+    userAgent: text("user_agent"),
+    country: text("country"),
+    /** Which product made the call, from the registry in agent-identity.ts: `claude-code`, `cursor`, `script`... */
+    agentId: text("agent_id"),
+    agentVendor: text("agent_vendor"),
+    /** Product and version, e.g. "Claude Code 2.0.14". */
+    agentLabel: text("agent_label"),
+    /** verified | declared | guessed */
+    agentConfidence: text("agent_confidence"),
+    /** JSON array of the signals that matched, e.g. ["User-Agent","MCP clientInfo"]. */
+    agentSignals: text("agent_signals"),
+  },
+  (t) => [uniqueIndex("activity_log_id_idx").on(t.id), index("activity_log_user_idx").on(t.userId, t.seq)]
 )
 
 export type User = typeof users.$inferSelect

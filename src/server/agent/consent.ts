@@ -6,6 +6,7 @@ import { AuthorizationError, CimdFetchError, type OAuthHelpers } from "@cloudfla
 import appCss from "@/styles.css?url"
 import { getSessionUser } from "@/server/http/request"
 import { formatMoney, getWallet, setAgentLimits, upsertAgentClient } from "@/server/shop"
+import { logActivity } from "@/server/shop/activity"
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -56,6 +57,11 @@ function dollarsToCents(raw: FormDataEntryValue | null): number | null {
   return Math.round(n * 100)
 }
 
+const limitsSentence = (perOrder: number | null, monthly: number | null) =>
+  perOrder == null && monthly == null
+    ? "no spending limits"
+    : [perOrder == null ? null : `${formatMoney(perOrder)} per order`, monthly == null ? null : `${formatMoney(monthly)} per month`].filter(Boolean).join(", ")
+
 export async function handleAuthorize(request: Request, oauth: OAuthHelpers): Promise<Response> {
   const url = new URL(request.url)
   try {
@@ -75,6 +81,15 @@ export async function handleAuthorize(request: Request, oauth: OAuthHelpers): Pr
     const wallet = await getWallet(user.id, 1)
 
     const clientName = details.clientName || "An application"
+    // Registration itself is anonymous; the first time the client can be tied to an account is when it asks for consent.
+    logActivity({
+      userId: user.id,
+      channel: "oauth",
+      actor: { type: "agent", id: details.clientId, name: clientName.slice(0, 80) },
+      action: "oauth.consent.shown",
+      summary: `${clientName} asked to connect to the account`,
+      input: { client: clientName, publishedBy: details.clientDomain ?? null, redirectHost: details.redirectHost, scope: details.scope },
+    })
     const origin = details.clientDomain
       ? `Published by <strong class="font-medium text-ink">${esc(details.clientDomain)}</strong>.`
       : "This app registered itself, so its name has not been verified."
@@ -132,6 +147,14 @@ async function decide(request: Request, oauth: OAuthHelpers, userId: string, use
 
   if (form.get("decision") !== "approve") {
     const denied = await oauth.denyConsent(request, handle)
+    const who = (await oauth.lookupClient(denied.request.clientId))?.clientName || "the app"
+    logActivity({
+      userId,
+      channel: "oauth",
+      action: "oauth.consent.denied",
+      summary: `Declined ${who}'s request to connect`,
+      input: { clientId: denied.request.clientId },
+    })
     return new Response(null, { status: 302, headers: denied.headers })
   }
 
@@ -150,7 +173,14 @@ async function decide(request: Request, oauth: OAuthHelpers, userId: string, use
   const clientName = (client?.clientName || "Connected agent").slice(0, 80)
 
   const row = await upsertAgentClient(userId, clientId, clientName)
-  await setAgentLimits(userId, row.id, { perOrderLimit: perOrder, monthlyLimit: monthly, enabled: true })
+  await setAgentLimits(userId, row.id, { perOrderLimit: perOrder, monthlyLimit: monthly, enabled: true, quiet: true })
+  logActivity({
+    userId,
+    channel: "oauth",
+    action: "oauth.consent.approved",
+    summary: `Allowed ${clientName} to connect · ${limitsSentence(perOrder, monthly)}`,
+    input: { clientId, perOrderLimitCents: perOrder, monthlyLimitCents: monthly },
+  })
 
   const { redirectTo } = await oauth.completeAuthorization({
     request: approved.request,

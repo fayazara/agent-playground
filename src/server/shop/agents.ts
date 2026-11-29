@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, isNull, notInArray, sql } from "drizzle-orm"
 import { db } from "@/db"
 import { agentLimits, apiKeys, orders, users } from "@/db/schema"
+import { logActivity } from "./activity"
 import { randomAlnum, sha256Hex } from "./crypto"
 import { newId, ShopError } from "./errors"
 import { toSessionUser } from "./auth"
@@ -59,6 +60,13 @@ export async function createApiKey(userId: string, name: string, scopes: string[
     clientName: label.slice(0, 80),
   })
   const row = (await db.select().from(apiKeys).where(eq(apiKeys.id, id)).get())!
+  logActivity({
+    userId,
+    channel: "account",
+    action: "apikey.created",
+    summary: `Created the API key “${label.slice(0, 80)}”`,
+    input: { name: label.slice(0, 80), scopes: row.scopes },
+  })
   return { ...toKeyView(row), key }
 }
 
@@ -73,6 +81,7 @@ export async function listApiKeys(userId: string) {
 }
 
 export async function revokeApiKey(userId: string, id: string) {
+  const named = await db.select({ name: apiKeys.name, prefix: apiKeys.prefix }).from(apiKeys).where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId))).get()
   const res = await db
     .update(apiKeys)
     .set({ revokedAt: Date.now() })
@@ -82,6 +91,13 @@ export async function revokeApiKey(userId: string, id: string) {
   await db
     .delete(agentLimits)
     .where(and(eq(agentLimits.userId, userId), eq(agentLimits.kind, "api_key"), eq(agentLimits.clientId, id)))
+  logActivity({
+    userId,
+    channel: "account",
+    action: "apikey.revoked",
+    summary: `Revoked the API key “${named?.name ?? "unnamed"}”`,
+    input: { id },
+  })
   return { ok: true as const }
 }
 
@@ -201,7 +217,7 @@ export async function isAgentConnected(userId: string, clientId: string) {
 export async function setAgentLimits(
   userId: string,
   id: string,
-  input: { perOrderLimit?: number | null; monthlyLimit?: number | null; enabled?: boolean }
+  input: { perOrderLimit?: number | null; monthlyLimit?: number | null; enabled?: boolean; /** The caller logs this change itself. */ quiet?: boolean }
 ) {
   const patch: Partial<typeof agentLimits.$inferInsert> = {}
   for (const k of ["perOrderLimit", "monthlyLimit"] as const) {
@@ -218,7 +234,25 @@ export async function setAgentLimits(
     .where(and(eq(agentLimits.id, id), eq(agentLimits.userId, userId)))
     .returning({ id: agentLimits.id })
   if (!res.length) throw new ShopError("not_found", "That agent isn't connected to your account.")
-  return (await listAgents(userId)).find((a) => a.id === id)!
+  const view = (await listAgents(userId)).find((a) => a.id === id)!
+  if (!input.quiet) {
+    const changed: string[] = []
+    if (input.enabled !== undefined) changed.push(input.enabled ? `Resumed ${view.name}` : `Paused ${view.name}`)
+    if (input.perOrderLimit !== undefined || input.monthlyLimit !== undefined) {
+      const lim = (v: number | null) => (v == null ? "no limit" : formatMoney(v))
+      changed.push(`Changed ${view.name}'s limits to ${lim(view.perOrderLimit)} per order and ${lim(view.monthlyLimit)} per month`)
+    }
+    if (changed.length)
+      logActivity({
+        userId,
+        channel: "oauth",
+        actor: { type: "person", id: null, name: null },
+        action: input.enabled !== undefined && changed.length === 1 ? (input.enabled ? "agent.resumed" : "agent.paused") : "agent.limits_changed",
+        summary: changed.join(" · "),
+        input: { agent: view.name, kind: view.kind, ...(input.enabled !== undefined ? { enabled: input.enabled } : {}), perOrderLimitCents: view.perOrderLimit, monthlyLimitCents: view.monthlyLimit },
+      })
+  }
+  return view
 }
 
 /** Disconnect an agent. API keys are revoked; OAuth clients lose access (the MCP layer should check isAgentConnected). */
@@ -236,6 +270,13 @@ export async function disconnectAgent(userId: string, id: string) {
       .where(and(eq(apiKeys.id, a.clientId), eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt)))
   }
   await db.delete(agentLimits).where(eq(agentLimits.id, id))
+  logActivity({
+    userId,
+    channel: "oauth",
+    action: "agent.disconnected",
+    summary: `Disconnected ${a.clientName}${a.kind === "api_key" ? " and revoked its key" : ""}`,
+    input: { agent: a.clientName, kind: a.kind },
+  })
   return { ok: true as const }
 }
 

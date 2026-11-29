@@ -23,6 +23,8 @@ import {
   type Actor,
 } from "@/server/shop"
 import { EVENTS_ERR, EventsProtocolError, subscribeWebhook, unsubscribeWebhook } from "@/server/shop/webhooks"
+import { errorInfo } from "@/server/shop/activity"
+import { logMcp, mcpAuthActor } from "./activity"
 import { TASKS_EXTENSION, taskFromLink } from "./tasks"
 
 export const EVENTS_EXTENSION = "io.modelcontextprotocol/events"
@@ -51,6 +53,33 @@ function toProtocolError(err: unknown, notFound = EVENTS_ERR.NotFound): never {
   throw err
 }
 
+/**
+ * Wraps a protocol handler so the call lands in the account's activity log with its outcome.
+ * `describe` writes the sentence for a success; `verb` completes "Tried to ..." for a failure.
+ */
+function tracked<P, R>(
+  method: string,
+  verb: string,
+  describe: (params: P, result: R) => string | null,
+  run: (params: P, ctx: any) => Promise<R>
+) {
+  return async (params: P, ctx: any): Promise<R> => {
+    const started = Date.now()
+    const input = params && typeof params === "object" ? (params as Record<string, unknown>) : null
+    try {
+      const result = await run(params, ctx)
+      const summary = describe(params, result)
+      if (summary) logMcp(mcpAuthActor(), { action: method, input, summary, durationMs: Date.now() - started })
+      return result
+    } catch (err) {
+      logMcp(mcpAuthActor(), { action: method, input, verb, error: errorInfo(err), durationMs: Date.now() - started })
+      throw err
+    }
+  }
+}
+
+const shortId = (id: unknown) => (typeof id === "string" ? (id.length > 14 ? `${id.slice(0, 12)}…` : id) : "a task")
+
 /** Registers the Tasks and Events extensions on a per-request McpServer. */
 export function installExtensions(mcp: McpServer, resolveActor: () => Promise<Actor>) {
   const server = mcp.server
@@ -74,36 +103,51 @@ export function installExtensions(mcp: McpServer, resolveActor: () => Promise<Ac
 
   const taskParams = z.looseObject({ taskId: z.string().min(1).max(100) })
 
-  server.setRequestHandler("tasks/get", { params: taskParams }, async (p, ctx) => {
-    requireTasks()
-    const actor = await resolveActor()
-    return taskFromLink(await findTask(p.taskId, actor), originOf(ctx as Ctx))
-  })
+  server.setRequestHandler(
+    "tasks/get",
+    { params: taskParams },
+    tracked<any, any>("tasks/get", "check a task", (p, r) => `Checked task ${shortId(p.taskId)} · ${r?.status ?? "ok"}`, async (p, ctx) => {
+      requireTasks()
+      const actor = await resolveActor()
+      return taskFromLink(await findTask(p.taskId, actor), originOf(ctx as Ctx))
+    })
+  )
 
   // Payment-link tasks never ask for input, so there is never an outstanding inputRequests key:
   // responses are acknowledged and ignored, as the spec asks for keys that are not outstanding.
-  server.setRequestHandler("tasks/update", { params: taskParams.extend({ inputResponses: z.record(z.string(), z.unknown()).optional() }) }, async (p) => {
-    requireTasks()
-    await findTask(p.taskId, await resolveActor())
-    return {}
-  })
+  server.setRequestHandler(
+    "tasks/update",
+    { params: taskParams.extend({ inputResponses: z.record(z.string(), z.unknown()).optional() }) },
+    tracked<any, any>("tasks/update", "update a task", (p) => `Sent an update to task ${shortId(p.taskId)}`, async (p) => {
+      requireTasks()
+      await findTask(p.taskId, await resolveActor())
+      return {}
+    })
+  )
 
-  server.setRequestHandler("tasks/cancel", { params: taskParams }, async (p) => {
-    requireTasks()
-    const actor = await resolveActor()
-    const r = await findTask(p.taskId, actor)
-    if (r.status === "open") {
-      try {
-        await cancelPaymentLink(actor, r.id)
-      } catch (e) {
-        // Paid or resolved meanwhile: cancellation is cooperative, the task keeps its terminal state.
-        if (!(e instanceof ShopError && e.code === "conflict")) throw e
+  server.setRequestHandler(
+    "tasks/cancel",
+    { params: taskParams },
+    tracked<any, any>("tasks/cancel", "cancel a task", (p) => `Cancelled task ${shortId(p.taskId)}`, async (p) => {
+      requireTasks()
+      const actor = await resolveActor()
+      const r = await findTask(p.taskId, actor)
+      if (r.status === "open") {
+        try {
+          await cancelPaymentLink(actor, r.id)
+        } catch (e) {
+          // Paid or resolved meanwhile: cancellation is cooperative, the task keeps its terminal state.
+          if (!(e instanceof ShopError && e.code === "conflict")) throw e
+        }
       }
-    }
-    return {}
-  })
+      return {}
+    })
+  )
 
   /* ------------------------------- Events ------------------------------- */
+
+  const on = (method: string, schema: unknown, verb: string, describe: (p: any, r: any) => string | null, run: (p: any, ctx: any) => Promise<any>) =>
+    (server as any).setRequestHandler(method, schema, tracked(method, verb, describe, run))
 
   const principal = async () => {
     const actor = await resolveActor()
@@ -116,7 +160,7 @@ export function installExtensions(mcp: McpServer, resolveActor: () => Promise<Ac
     return name
   }
 
-  server.setRequestHandler("events/list", { params: z.looseObject({ cursor: z.string().optional() }).optional() }, async () => {
+  on("events/list", { params: z.looseObject({ cursor: z.string().optional() }).optional() }, "list the event types", () => "Listed the event types", async () => {
     await resolveActor()
     return {
       events: EVENT_DESCRIPTORS.map((d) => ({
@@ -137,7 +181,7 @@ export function installExtensions(mcp: McpServer, resolveActor: () => Promise<Ac
     maxEvents: z.number().int().min(1).nullish(),
   })
 
-  server.setRequestHandler("events/poll", { params: pollParams }, async (p) => {
+  on("events/poll", { params: pollParams }, "poll for events", (p, r) => (r.events?.length ? `Polled ${p.name} · ${r.events.length} new event${r.events.length === 1 ? "" : "s"}` : null), async (p) => {
     const actor = await resolveActor()
     const name = eventName(p.name)
     try {
@@ -161,7 +205,7 @@ export function installExtensions(mcp: McpServer, resolveActor: () => Promise<Ac
     }
   })
 
-  server.setRequestHandler("events/stream", { params: z.looseObject({ name: z.string() }) }, async (p) => {
+  on("events/stream", { params: z.looseObject({ name: z.string() }) }, "open an event stream", (p) => `Asked for a push stream of ${p.name}`, async (p) => {
     await resolveActor()
     eventName(p.name)
     throw new ProtocolError(EVENTS_ERR.Unsupported, "Push delivery is not offered. Use events/poll or a webhook (events/subscribe).", { feature: "deliveryMode", value: "push" })
@@ -176,7 +220,7 @@ export function installExtensions(mcp: McpServer, resolveActor: () => Promise<Ac
     ttlMs: z.number().int().nullish(),
   })
 
-  server.setRequestHandler("events/subscribe", { params: subscribeParams }, async (p) => {
+  on("events/subscribe", { params: subscribeParams }, "subscribe to events", (p) => `Subscribed to ${p.name} by webhook`, async (p) => {
     const { principal: who } = await principal()
     try {
       return await subscribeWebhook(who, {
@@ -193,7 +237,7 @@ export function installExtensions(mcp: McpServer, resolveActor: () => Promise<Ac
     }
   })
 
-  server.setRequestHandler("events/unsubscribe", { params: z.looseObject({ name: z.string(), arguments: z.record(z.string(), z.unknown()).nullish(), delivery: z.unknown() }) }, async (p) => {
+  on("events/unsubscribe", { params: z.looseObject({ name: z.string(), arguments: z.record(z.string(), z.unknown()).nullish(), delivery: z.unknown() }) }, "unsubscribe from events", (p) => `Unsubscribed from ${p.name}`, async (p) => {
     const { principal: who } = await principal()
     try {
       return await unsubscribeWebhook(who, { name: p.name, arguments: p.arguments ?? undefined, delivery: p.delivery })

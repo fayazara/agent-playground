@@ -15,6 +15,13 @@
       "when": 1795939761584,
       "tag": "0001_cool_jean_grey",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795943945264,
+      "tag": "0002_outgoing_dust",
+      "breakpoints": true
     }
   ]
 }

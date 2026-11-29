@@ -2,6 +2,7 @@ import { and, eq, gt, ne } from "drizzle-orm"
 import QRCode from "qrcode"
 import { db } from "@/db"
 import { sessions, users, wallets } from "@/db/schema"
+import { logActivity } from "./activity"
 import { mergeGuestCart } from "./cart"
 import {
   generateTotpSecret,
@@ -21,6 +22,21 @@ const MAX_FAILED = 5
 const LOCK_MS = 5 * 60_000
 
 type UserRow = typeof users.$inferSelect
+
+/** Sign-in trail. Attempts are attributed to the account whose email was tried; unknown emails are not recorded. */
+const SOMEONE = { type: "person", id: null, name: "Someone" } as const
+const authLog = (userId: string, action: string, summary: string, o: { stranger?: boolean; error?: string; input?: unknown } = {}) =>
+  logActivity({
+    userId,
+    channel: "auth",
+    actor: o.stranger ? SOMEONE : undefined,
+    action,
+    summary,
+    input: o.input,
+    outcome: o.error ? "error" : "ok",
+    errorCode: o.error ? action.split(".").pop() : null,
+    errorMessage: o.error ?? null,
+  })
 
 export function toSessionUser(u: UserRow): SessionUser {
   return {
@@ -89,6 +105,7 @@ export async function signUp(
   const token = await createSession(id, meta)
   if (meta.guestCartId) await mergeGuestCart(id, meta.guestCartId)
   const row = (await db.select().from(users).where(eq(users.id, id)).get())!
+  authLog(id, "signup", "Created the account and signed in", { input: { email } })
   return { user: toSessionUser(row), token }
 }
 
@@ -132,9 +149,20 @@ async function checkCredentials(email: string, password: string) {
     await verifyPassword(password, "pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAA")
     throw new ShopError("unauthorized", "Incorrect email or password.")
   }
-  assertNotLocked(u)
+  try {
+    assertNotLocked(u)
+  } catch (e) {
+    authLog(u.id, "signin.blocked", "Sign-in refused · the account is locked after too many wrong passwords", { stranger: true, error: (e as Error).message, input: { email: u.email } })
+    throw e
+  }
   if (!(await verifyPassword(password, u.passwordHash))) {
-    await recordFailure(u)
+    try {
+      await recordFailure(u)
+    } catch (e) {
+      authLog(u.id, "signin.locked", `Wrong password · locked the account for 5 minutes after ${MAX_FAILED} attempts`, { stranger: true, error: (e as Error).message, input: { email: u.email } })
+      throw e
+    }
+    authLog(u.id, "signin.failed", `Wrong password · attempt ${u.failedLogins + 1} of ${MAX_FAILED}`, { stranger: true, error: "Incorrect email or password.", input: { email: u.email } })
     throw new ShopError("unauthorized", "Incorrect email or password.")
   }
   return u
@@ -151,11 +179,13 @@ export async function signIn(
   const u = await checkCredentials(input.email, input.password)
   if (u.totpEnabled) {
     const token = await createSession(u.id, meta, true)
+    authLog(u.id, "signin.2fa_required", "Password accepted · waiting for the authenticator code", { input: { email: u.email } })
     return { status: "two_factor_required", token }
   }
   await resetFailures(u.id)
   const token = await createSession(u.id, meta)
   if (meta.guestCartId) await mergeGuestCart(u.id, meta.guestCartId)
+  authLog(u.id, "signin", "Signed in", { input: { email: u.email } })
   return { status: "ok", user: toSessionUser(u), token }
 }
 
@@ -173,10 +203,17 @@ export async function completeTwoFactor(
   if (!u || !u.totpSecret) throw new ShopError("unauthorized", "Please sign in again.")
   assertNotLocked(u)
   if (!(await verifyTotp(u.totpSecret, code))) {
-    await recordFailure(u)
+    try {
+      await recordFailure(u)
+    } catch (e) {
+      authLog(u.id, "signin.locked", `Wrong authenticator code · locked the account for 5 minutes`, { stranger: true, error: (e as Error).message })
+      throw e
+    }
+    authLog(u.id, "signin.2fa_failed", `Wrong authenticator code · attempt ${u.failedLogins + 1} of ${MAX_FAILED}`, { stranger: true, error: "That code isn't right." })
     throw new ShopError("unauthorized", "That code isn't right. Check your authenticator app and try again.")
   }
   await resetFailures(u.id)
+  authLog(u.id, "signin.2fa", "Signed in with an authenticator code")
   const now = Date.now()
   await db
     .update(sessions)
@@ -209,7 +246,10 @@ export async function authenticateUser(
 }
 
 export async function signOut(token: string) {
-  await db.delete(sessions).where(eq(sessions.id, await sha256Hex(token)))
+  const sid = await sha256Hex(token)
+  const s = await db.select({ userId: sessions.userId, pending: sessions.twoFactorPending }).from(sessions).where(eq(sessions.id, sid)).get()
+  await db.delete(sessions).where(eq(sessions.id, sid))
+  if (s && !s.pending) authLog(s.userId, "signout", "Signed out")
 }
 
 /** Resolve a session cookie token to a fully signed-in user (null if missing/expired/2FA pending). */
@@ -261,6 +301,7 @@ export async function changePassword(
   // Sign out everywhere else.
   const keep = keepToken ? await sha256Hex(keepToken) : ""
   await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, keep)))
+  authLog(userId, "password.changed", "Changed the password and signed out other devices")
   return { ok: true as const }
 }
 
@@ -341,6 +382,7 @@ export async function confirmTotp(userId: string, code: string) {
   if (!(await verifyTotp(u.totpSecret, code)))
     throw new ShopError("invalid_request", "That code isn't right. Check your authenticator app and try again.")
   await db.update(users).set({ totpEnabled: true }).where(eq(users.id, userId))
+  authLog(userId, "2fa.enabled", "Turned on two-factor authentication")
   return { ok: true as const }
 }
 
@@ -348,5 +390,6 @@ export async function disableTotp(userId: string, password: string) {
   const u = await getUserRow(userId)
   await requirePassword(u, password)
   await db.update(users).set({ totpEnabled: false, totpSecret: null }).where(eq(users.id, userId))
+  authLog(userId, "2fa.disabled", "Turned off two-factor authentication")
   return { ok: true as const }
 }

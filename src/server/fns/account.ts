@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 import { requireWebUser } from "../http/fn"
 import * as account from "../shop/account"
+import { latestAppByActor } from "../shop/activity"
 import * as agents from "../shop/agents"
 import { addressInput, agentLimitsInput } from "../shop/schemas"
 
@@ -55,7 +56,9 @@ export const setDefaultPaymentMethod = createServerFn({ method: "POST" })
 /** Connected agents (API keys and OAuth clients) with spend this month. */
 export const listAgents = createServerFn({ method: "GET" }).handler(async () => {
   const { user } = await requireWebUser()
-  return agents.listAgents(user.id)
+  const [list, apps] = await Promise.all([agents.listAgents(user.id), latestAppByActor(user.id)])
+  // `app` is the product last seen behind this agent or key (Claude Code, Cursor, a script...), for its logo.
+  return list.map((a) => ({ ...a, app: apps.get(a.clientId) ?? null }))
 })
 
 /** Limits are cents; null clears a limit. */
