@@ -39,7 +39,7 @@ export async function taskFromLink(r: LinkRow, origin: string): Promise<Record<s
         statusMessage: `Paid. Order ${order.number} has been placed.`,
         result: {
           content: [{ type: "text", text: `The account owner paid. Order placed.\n${orderText(order)}` }],
-          structuredContent: { ...orderData(order), paymentLinkId: r.id },
+          structuredContent: { ...orderData(order, origin), paymentLinkId: r.id },
           isError: false,
         },
       }

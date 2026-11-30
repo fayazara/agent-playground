@@ -72,6 +72,18 @@ function needUser(actor: Actor | null): Actor {
 }
 
 const $ = formatMoney
+
+/**
+ * A site path as an absolute URL. Clients render images and links outside this site
+ * (a chat app, a terminal), where a bare "/images/…" path points nowhere.
+ */
+export const absolute = (origin: string, path: string) => (path && path.startsWith("/") && origin ? `${origin}${path}` : path)
+
+/** A line item as agents get it: the image as an absolute imageUrl. */
+const withImage = <T extends { image: string }>({ image, ...rest }: T, origin: string) => ({
+  ...rest,
+  imageUrl: absolute(origin, image),
+})
 const opts = (o: Record<string, string>) => Object.values(o).join(" / ")
 
 function cartText(cart: CartView) {
@@ -83,8 +95,8 @@ function cartText(cart: CartView) {
   return `Bag (${cart.itemCount} item${cart.itemCount === 1 ? "" : "s"}):\n${lines.join("\n")}\nSubtotal: ${$(cart.subtotal)}${cart.hasIssues ? "\nSome lines need attention before checkout." : ""}`
 }
 
-const cartData = (cart: CartView) => ({
-  lines: cart.lines.map(({ image: _image, ...l }) => l),
+const cartData = (cart: CartView, origin: string) => ({
+  lines: cart.lines.map((l) => withImage(l, origin)),
   itemCount: cart.itemCount,
   subtotal: cart.subtotal,
   hasIssues: cart.hasIssues,
@@ -105,7 +117,11 @@ export function orderText(o: OrderView) {
     .join("\n")
 }
 
-export const orderData = ({ items, ...o }: OrderView) => ({ ...o, items: items.map(({ image: _i, ...rest }) => rest) })
+export const orderData = ({ items, ...o }: OrderView, origin: string) => ({
+  ...o,
+  url: absolute(origin, o.url),
+  items: items.map((i) => withImage(i, origin)),
+})
 
 export function paymentLinkText(l: PaymentLinkView, origin: string) {
   const items = l.lines.map((i) => `- ${i.qty} x ${i.name}${Object.keys(i.options).length ? ` (${opts(i.options)})` : ""} [${i.sku}] ${$(i.lineTotal)}`)
@@ -121,11 +137,11 @@ export const paymentLinkData = (l: PaymentLinkView, origin: string) => ({
   ...l,
   url: `${origin}${l.url}`,
   orderUrl: l.orderUrl ? `${origin}${l.orderUrl}` : null,
-  lines: l.lines.map(({ image: _i, ...rest }) => rest),
+  lines: l.lines.map((i) => withImage(i, origin)),
 })
 
 export const tools = [
-  def(specs.searchProducts, async (_a, i) => {
+  def(specs.searchProducts, async (_a, i, ctx) => {
     const r = await listProducts({
       q: i.query,
       category: i.category,
@@ -139,18 +155,18 @@ export const tools = [
     const header = `${r.total} product${r.total === 1 ? "" : "s"} found${r.items.length ? ` (showing ${from}-${from + r.items.length - 1})` : ""}.`
     const rows = r.items.map(
       (p) =>
-        `- ${p.name} (slug: ${p.slug}) from ${$(p.price)}${p.compareAtPrice ? ` (was ${$(p.compareAtPrice)})` : ""} · ${p.category} · ${p.rating.toFixed(1)}/5 (${p.reviewCount}) · ${p.inStock ? "in stock" : "sold out"} — ${p.tagline}`
+        `- ${p.name} (slug: ${p.slug}) from ${$(p.price)}${p.compareAtPrice ? ` (was ${$(p.compareAtPrice)})` : ""} · ${p.category} · ${p.rating.toFixed(1)}/5 (${p.reviewCount}) · ${p.inStock ? "in stock" : "sold out"} — ${p.tagline}\n  Image: ${absolute(ctx.origin, p.image)} · Page: ${absolute(ctx.origin, p.url)}`
     )
     return {
       text: [header, ...rows].join("\n"),
       data: {
         total: r.total,
-        items: r.items.map(({ image, ...p }) => ({ ...p, imageUrl: image })),
+        items: r.items.map((p) => ({ ...withImage(p, ctx.origin), url: absolute(ctx.origin, p.url) })),
       },
     }
   }),
 
-  def(specs.getProduct, async (_a, i) => {
+  def(specs.getProduct, async (_a, i, ctx) => {
     const p = await getProductDetail(i.slug)
     const variants = p.variants.map(
       (v) => `- [${v.sku}] ${opts(v.options) || "Standard"} · ${$(v.price)} · ${v.inStock ? `${v.available} available` : "sold out"}`
@@ -174,17 +190,18 @@ export const tools = [
         ...variants,
         ...(reviews.length ? ["", "Recent reviews:", ...reviews] : []),
         "",
-        `Page: ${p.url}`,
+        `Image: ${absolute(ctx.origin, p.image)}`,
+        `Page: ${absolute(ctx.origin, p.url)}`,
       ].join("\n"),
-      data: { ...p, imageUrl: p.image },
+      data: { ...withImage(p, ctx.origin), url: absolute(ctx.origin, p.url) },
     }
   }),
 
-  def(specs.listCategories, async () => {
+  def(specs.listCategories, async (_a, _i, ctx) => {
     const cats = listCategories()
     return {
       text: cats.map((c) => `- ${c.name} (${c.slug}, ${c.productCount} products): ${c.blurb}`).join("\n"),
-      data: { categories: cats.map(({ image: _i, ...c }) => c) },
+      data: { categories: cats.map((c) => withImage(c, ctx.origin)) },
     }
   }),
 
@@ -236,24 +253,24 @@ export const tools = [
     }
   }),
 
-  def(specs.viewCart, async (a) => {
+  def(specs.viewCart, async (a, _i, ctx) => {
     const cart = await getCart({ userId: needUser(a).userId })
-    return { text: cartText(cart), data: cartData(cart) }
+    return { text: cartText(cart), data: cartData(cart, ctx.origin) }
   }),
 
-  def(specs.addToCart, async (a, i) => {
+  def(specs.addToCart, async (a, i, ctx) => {
     const cart = await addToCart({ userId: needUser(a).userId }, i.sku, i.quantity)
-    return { text: `Added to your bag.\n${cartText(cart)}`, data: cartData(cart) }
+    return { text: `Added to your bag.\n${cartText(cart)}`, data: cartData(cart, ctx.origin) }
   }),
 
-  def(specs.updateCartItem, async (a, i) => {
+  def(specs.updateCartItem, async (a, i, ctx) => {
     const cart = await updateCartItem({ userId: needUser(a).userId }, i.sku, i.quantity)
-    return { text: `${i.quantity === 0 ? "Removed from" : "Updated"} your bag.\n${cartText(cart)}`, data: cartData(cart) }
+    return { text: `${i.quantity === 0 ? "Removed from" : "Updated"} your bag.\n${cartText(cart)}`, data: cartData(cart, ctx.origin) }
   }),
 
-  def(specs.removeFromCart, async (a, i) => {
+  def(specs.removeFromCart, async (a, i, ctx) => {
     const cart = await removeFromCart({ userId: needUser(a).userId }, i.sku)
-    return { text: `Removed from your bag.\n${cartText(cart)}`, data: cartData(cart) }
+    return { text: `Removed from your bag.\n${cartText(cart)}`, data: cartData(cart, ctx.origin) }
   }),
 
   def(specs.getCheckoutQuote, async (a, i) => {
@@ -295,7 +312,7 @@ export const tools = [
     }
   }),
 
-  def(specs.checkout, async (a, i) => {
+  def(specs.checkout, async (a, i, ctx) => {
     const actor = needUser(a)
     if (!i.address_id && !i.address)
       throw new ShopError("invalid_request", "Provide address_id (from list_addresses) or a full address to deliver to.")
@@ -304,7 +321,7 @@ export const tools = [
       shippingMethod: i.shipping_method,
       payment: { type: "wallet" },
     })
-    return { text: `Order placed.\n${orderText(order)}`, data: orderData(order) }
+    return { text: `Order placed.\n${orderText(order)}`, data: orderData(order, ctx.origin) }
   }),
 
   def(specs.createPaymentLink, async (a, i, ctx) => {
@@ -338,7 +355,7 @@ export const tools = [
     const text = timedOut
       ? `Still waiting: the account owner hasn't paid yet. Call wait_for_payment again to keep waiting (the link expires ${link.expiresAt}).`
       : `${paymentLinkSummary(link, ctx.origin)}${order ? `\n${orderText(order)}` : ""}`
-    return { text, data: { ...paymentLinkData(link, ctx.origin), timedOut, order: order ? orderData(order) : null } }
+    return { text, data: { ...paymentLinkData(link, ctx.origin), timedOut, order: order ? orderData(order, ctx.origin) : null } }
   }),
 
   def(specs.getWallet, async (a, i) => {
@@ -352,29 +369,29 @@ export const tools = [
     }
   }),
 
-  def(specs.listOrders, async (a, i) => {
+  def(specs.listOrders, async (a, i, ctx) => {
     const list = await listOrders(needUser(a).userId, { limit: i.limit ?? 10, offset: i.offset })
     return {
       text: list.length
         ? list.map((o) => `- ${o.number} · ${o.status} · ${$(o.total)} · ${o.createdAt.slice(0, 10)} · ${o.itemCount} item${o.itemCount === 1 ? "" : "s"}${o.placedVia !== "web" && o.clientName ? ` · via ${o.clientName}` : ""}`).join("\n")
         : "No orders yet.",
-      data: { orders: list.map(orderData) },
+      data: { orders: list.map((o) => orderData(o, ctx.origin)) },
     }
   }),
 
-  def(specs.getOrder, async (a, i) => {
+  def(specs.getOrder, async (a, i, ctx) => {
     const o = await getOrder(needUser(a).userId, i.order_number)
-    return { text: orderText(o), data: orderData(o) }
+    return { text: orderText(o), data: orderData(o, ctx.origin) }
   }),
 
-  def(specs.cancelOrder, async (a, i) => {
+  def(specs.cancelOrder, async (a, i, ctx) => {
     const o = await cancelOrder(needUser(a), i.order_number)
-    return { text: `Order ${o.number} has been cancelled${o.refundedTo ? ` and refunded to ${o.refundedTo}` : ""}.\n${orderText(o)}`, data: orderData(o) }
+    return { text: `Order ${o.number} has been cancelled${o.refundedTo ? ` and refunded to ${o.refundedTo}` : ""}.\n${orderText(o)}`, data: orderData(o, ctx.origin) }
   }),
 
-  def(specs.requestRefund, async (a, i) => {
+  def(specs.requestRefund, async (a, i, ctx) => {
     const o = await requestRefund(needUser(a), i.order_number, { sku: i.sku, reason: i.reason })
-    return { text: `Refund requested for ${i.sku} on order ${o.number}. We will review it and get back to the account owner.\n${orderText(o)}`, data: orderData(o) }
+    return { text: `Refund requested for ${i.sku} on order ${o.number}. We will review it and get back to the account owner.\n${orderText(o)}`, data: orderData(o, ctx.origin) }
   }),
 ]
 
